@@ -12,11 +12,16 @@ export default function BookingModal({
   investor,
   onBookingSuccess,
 }) {
+  const localDateString = (value = new Date()) => {
+    const offset = value.getTimezoneOffset() * 60000;
+    return new Date(value.getTime() - offset).toISOString().split('T')[0];
+  };
+
   const [date, setDate] = useState(() => {
-    // Default to 3 days from now
+    // Default to 3 days from now, using local calendar date (not UTC).
     const d = new Date();
     d.setDate(d.getDate() + 3);
-    return d.toISOString().split('T')[0];
+    return localDateString(d);
   });
   const [startTime, setStartTime] = useState('10:00');
   const [duration, setDuration] = useState('30');
@@ -51,8 +56,15 @@ export default function BookingModal({
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (!investor) return;
-    setLoading(true);
     setError('');
+
+    const requestedAt = new Date(`${date}T${startTime}:00`);
+    if (Number.isNaN(requestedAt.getTime()) || requestedAt.getTime() <= Date.now()) {
+      setError('Please choose a future date and time.');
+      return;
+    }
+
+    setLoading(true);
 
     try {
       const res = await fetch('/api/meetings', {
@@ -139,7 +151,7 @@ export default function BookingModal({
               value={date}
               onChange={(e) => setDate(e.target.value)}
               required
-              min={new Date().toISOString().split('T')[0]}
+              min={localDateString()}
             />
 
             <Select

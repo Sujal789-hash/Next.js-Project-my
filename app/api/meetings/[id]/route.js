@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { getUserFromRequest } from '@/lib/auth';
 import {
   updateMeetingStatus,
-  getMeetings,
+  getMeetingById,
   createNotification,
   findUserById,
 } from '@/lib/dataService';
@@ -22,8 +22,7 @@ export async function PATCH(request, { params }) {
       return NextResponse.json({ success: false, message: 'Invalid meeting status' }, { status: 400 });
     }
 
-    const allMeetings = await getMeetings();
-    const targetMeeting = allMeetings.find((m) => m._id.toString() === id.toString());
+    const targetMeeting = await getMeetingById(id);
 
     if (!targetMeeting) {
       return NextResponse.json({ success: false, message: 'Meeting not found' }, { status: 404 });

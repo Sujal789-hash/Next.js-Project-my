@@ -4,7 +4,9 @@ import {
   getMeetings,
   createMeeting,
   getStartupByUserId,
+  getStartupById,
   getInvestorById,
+  findUserById,
   createNotification,
 } from '@/lib/dataService';
 
@@ -24,7 +26,26 @@ export async function GET(request) {
 
     const meetings = await getMeetings(filter);
 
-    return NextResponse.json({ success: true, count: meetings.length, meetings });
+    // Attach display names so the calendar and request list can show who the
+    // meeting is with without leaking any extra user records to the client.
+    const enriched = await Promise.all(
+      meetings.map(async (meeting) => {
+        const [investor, startup, founder] = await Promise.all([
+          meeting.investorId ? getInvestorById(meeting.investorId).catch(() => null) : null,
+          meeting.startupId ? getStartupById(meeting.startupId).catch(() => null) : null,
+          meeting.founderUserId ? findUserById(meeting.founderUserId).catch(() => null) : null,
+        ]);
+        return {
+          ...meeting,
+          investorName: investor?.fullName || 'Investor',
+          investorOrganization: investor?.organization || '',
+          startupName: startup?.startupName || '',
+          founderName: founder?.fullName || '',
+        };
+      })
+    );
+
+    return NextResponse.json({ success: true, count: enriched.length, meetings: enriched });
   } catch (error) {
     console.error('Meetings GET error:', error.name || error.message || 'UnknownError');
     return NextResponse.json(
@@ -65,6 +86,28 @@ export async function POST(request) {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !/^([01]\d|2[0-3]):[0-5]\d$/.test(startTime)) {
       return NextResponse.json(
         { success: false, message: 'Invalid meeting date or start time' },
+        { status: 400 }
+      );
+    }
+
+    if (!String(agenda).trim() || String(agenda).trim().length < 3) {
+      return NextResponse.json(
+        { success: false, message: 'Please enter a short meeting agenda' },
+        { status: 400 }
+      );
+    }
+
+    // Server-side guard: client-side `min` attributes can be bypassed.
+    const requestedAt = new Date(`${date}T${startTime}:00`);
+    if (Number.isNaN(requestedAt.getTime())) {
+      return NextResponse.json(
+        { success: false, message: 'Invalid meeting date or start time' },
+        { status: 400 }
+      );
+    }
+    if (requestedAt.getTime() <= Date.now()) {
+      return NextResponse.json(
+        { success: false, message: 'Meetings must be scheduled for a future date and time.' },
         { status: 400 }
       );
     }

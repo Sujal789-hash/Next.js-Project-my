@@ -1,24 +1,18 @@
 'use client';
 import React, { useState, useEffect } from 'react';
 import {
-  Calendar as CalendarIcon,
-  Clock,
-  Video,
   CheckCircle,
-  XCircle,
   AlertCircle,
-  User,
-  Building,
   PlusCircle,
-  ChevronRight,
-  ExternalLink,
+  Users,
 } from 'lucide-react';
 import DashboardLayout from '@/app/dashboard/layout';
 import CalendarView from '@/components/meetings/CalendarView';
 import RecentMeetings from '@/components/dashboard/RecentMeetings';
 import BookingModal from '@/components/meetings/BookingModal';
+import MeetingDetailsModal from '@/components/meetings/MeetingDetailsModal';
 import Card from '@/components/ui/Card';
-import Badge from '@/components/ui/Badge';
+import Select from '@/components/ui/Select';
 import Button from '@/components/ui/Button';
 import LoadingSpinner from '@/components/ui/LoadingSpinner';
 
@@ -28,9 +22,14 @@ export default function MeetingsPage() {
   const [investors, setInvestors] = useState([]);
   const [loading, setLoading] = useState(true);
   const [viewMode, setViewMode] = useState('calendar'); // 'calendar' | 'list'
+  const [requestTab, setRequestTab] = useState('all'); // 'all' | 'incoming' | 'outgoing'
   const [bookingOpen, setBookingOpen] = useState(false);
+  const [selectedInvestorId, setSelectedInvestorId] = useState('');
   const [selectedInvestor, setSelectedInvestor] = useState(null);
+  const [detailMeeting, setDetailMeeting] = useState(null);
+  const [busyId, setBusyId] = useState(null);
   const [actionMessage, setActionMessage] = useState('');
+  const [actionError, setActionError] = useState('');
 
   const loadMeetings = async () => {
     try {
@@ -48,7 +47,7 @@ export default function MeetingsPage() {
       setMeetings(meetData.meetings || []);
       setInvestors(invData.investors || []);
     } catch (e) {
-      console.error(e);
+      setActionError('Unable to load meeting data. Please retry.');
     } finally {
       setLoading(false);
     }
@@ -58,7 +57,19 @@ export default function MeetingsPage() {
     loadMeetings();
   }, []);
 
+  const bookableInvestors = investors.filter((i) => !i.isDemo);
+
+  useEffect(() => {
+    if (bookableInvestors.length === 0) return;
+    if (!bookableInvestors.some((i) => i._id === selectedInvestorId)) {
+      setSelectedInvestorId(bookableInvestors[0]._id);
+    }
+  }, [investors, selectedInvestorId]);
+
   const handleUpdateStatus = async (meetingId, status) => {
+    setBusyId(meetingId);
+    setActionMessage('');
+    setActionError('');
     try {
       const res = await fetch(`/api/meetings/${meetingId}`, {
         method: 'PATCH',
@@ -66,78 +77,96 @@ export default function MeetingsPage() {
         body: JSON.stringify({ status }),
       });
       const data = await res.json();
-      if (data.success) {
-        setActionMessage(`Meeting marked as ${status}`);
-        setTimeout(() => setActionMessage(''), 3000);
-        loadMeetings();
+      if (!res.ok || !data.success) {
+        throw new Error(data.message || 'Unable to update the meeting');
       }
+      setActionMessage(`Meeting marked as ${status.toLowerCase()}`);
+      setDetailMeeting(null);
+      await loadMeetings();
     } catch (e) {
-      console.error(e);
+      setActionError(e.message || 'Unable to update the meeting');
+    } finally {
+      setBusyId(null);
     }
   };
 
   const handleStartBooking = () => {
-    if (investors.length > 0) {
-      setSelectedInvestor(investors[0]);
-      setBookingOpen(true);
+    const chosen = bookableInvestors.find((i) => i._id === selectedInvestorId);
+    if (!chosen) {
+      setActionError('Please select an investor before scheduling a meeting.');
+      return;
     }
+    setActionError('');
+    setSelectedInvestor(chosen);
+    setBookingOpen(true);
   };
+
+  const isStartup = user?.role === 'startup';
+  const isInvestor = user?.role === 'investor';
+  const isAdmin = user?.role === 'admin';
+
+  const incoming = isInvestor
+    ? meetings.filter((m) => String(m.investorUserId) === String(user.id))
+    : isAdmin
+    ? meetings
+    : [];
+  const outgoing = isStartup
+    ? meetings.filter((m) => String(m.founderUserId) === String(user.id))
+    : isAdmin
+    ? meetings
+    : [];
+  const tabMeetings =
+    requestTab === 'incoming' ? incoming : requestTab === 'outgoing' ? outgoing : meetings;
 
   const pendingCount = meetings.filter((m) => m.status === 'Pending').length;
   const acceptedCount = meetings.filter((m) => m.status === 'Accepted').length;
 
   if (loading) return <DashboardLayout><LoadingSpinner fullScreen label="Loading your pitch calendar..." /></DashboardLayout>;
+
   return (
     <DashboardLayout>
       <div className="space-y-8 max-w-6xl mx-auto">
-        {/* Header */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-sage/60">
           <div>
             <h1 className="text-2xl font-extrabold text-charcoal tracking-tight flex items-center gap-2">
               <span>Pitch Meeting & Calendar Synchronizer</span>
             </h1>
             <p className="text-xs text-charcoal-muted mt-1">
-              Synchronize direct pitch slots with automated double-booking prevention.
+              Request a pitch, track responses, and view confirmed sessions on one calendar.
             </p>
           </div>
 
-          <div className="flex items-center gap-2.5">
-            <div className="bg-white border border-sage rounded-xl p-1 flex items-center text-xs">
-              <button
-                onClick={() => setViewMode('calendar')}
-                className={`px-3 py-1.5 rounded-lg font-bold transition-all ${
-                  viewMode === 'calendar' ? 'bg-forest text-white' : 'text-charcoal hover:bg-sage/40'
-                }`}
-              >
-                Calendar View
-              </button>
-              <button
-                onClick={() => setViewMode('list')}
-                className={`px-3 py-1.5 rounded-lg font-bold transition-all ${
-                  viewMode === 'list' ? 'bg-forest text-white' : 'text-charcoal hover:bg-sage/40'
-                }`}
-              >
-                List View ({meetings.length})
-              </button>
-            </div>
-
-            {user?.role === 'startup' && (
-              <Button size="sm" variant="primary" onClick={handleStartBooking}>
-                <PlusCircle className="w-4 h-4 mr-1" />
-                Schedule Pitch
-              </Button>
-            )}
+          <div className="bg-white border border-sage rounded-xl p-1 flex items-center text-xs">
+            <button
+              onClick={() => setViewMode('calendar')}
+              className={`px-3 py-1.5 rounded-lg font-bold transition-all ${
+                viewMode === 'calendar' ? 'bg-forest text-white' : 'text-charcoal hover:bg-sage/40'
+              }`}
+            >
+              Calendar View
+            </button>
+            <button
+              onClick={() => setViewMode('list')}
+              className={`px-3 py-1.5 rounded-lg font-bold transition-all ${
+                viewMode === 'list' ? 'bg-forest text-white' : 'text-charcoal hover:bg-sage/40'
+              }`}
+            >
+              List View ({meetings.length})
+            </button>
           </div>
         </div>
 
         {actionMessage && (
-          <div className="p-4 rounded-2xl bg-emerald/15 border border-emerald/30 text-emerald-hover text-xs font-semibold flex items-center gap-2">
-            <CheckCircle className="w-4 h-4" />
-            <span>{actionMessage}</span>
+          <div role="status" className="p-4 rounded-2xl bg-emerald/15 border border-emerald/30 text-emerald-hover text-xs font-semibold flex items-center gap-2">
+            <CheckCircle className="w-4 h-4" /> <span>{actionMessage}</span>
+          </div>
+        )}
+        {actionError && (
+          <div role="alert" className="p-4 rounded-2xl bg-red-50 border border-red-200 text-red-700 text-xs font-semibold flex items-center gap-2">
+            <AlertCircle className="w-4 h-4" /> <span>{actionError}</span>
           </div>
         )}
 
-        {/* Stats Pill Bar */}
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
           <div className="p-3.5 rounded-2xl bg-white border border-sage/60 text-xs shadow-sm">
             <span className="text-[10px] text-charcoal-muted uppercase block">Total Sessions</span>
@@ -152,22 +181,73 @@ export default function MeetingsPage() {
             <span className="text-xl font-extrabold text-amber-600 mt-0.5 block">{pendingCount}</span>
           </div>
           <div className="p-3.5 rounded-2xl bg-white border border-sage/60 text-xs shadow-sm">
-            <span className="text-[10px] text-forest uppercase block">Protocol Security</span>
-            <span className="text-xs font-bold text-forest mt-1.5 block">Anti-Collision Locked</span>
+            <span className="text-[10px] text-forest uppercase block">Slot Protection</span>
+            <span className="text-xs font-bold text-forest mt-1.5 block">Overlap check active</span>
           </div>
         </div>
 
-        {/* Calendar or List View */}
+        {isStartup && (
+          <Card className="p-4">
+            <div className="flex flex-col sm:flex-row sm:items-end gap-3">
+              <div className="w-full sm:max-w-sm">
+                <Select
+                  id="booking-investor"
+                  label="Select Investor"
+                  value={selectedInvestorId}
+                  onChange={(e) => setSelectedInvestorId(e.target.value)}
+                  options={[
+                    { value: '', label: 'Choose an investor...' },
+                    ...bookableInvestors.map((i) => ({
+                      value: i._id,
+                      label: `${i.fullName} — ${i.organization}`,
+                    })),
+                  ]}
+                />
+              </div>
+              <Button size="sm" variant="primary" onClick={handleStartBooking} disabled={bookableInvestors.length === 0}>
+                <PlusCircle className="w-4 h-4 mr-1" /> Schedule Pitch
+              </Button>
+              {bookableInvestors.length === 0 && (
+                <p className="text-xs text-charcoal-muted">No real investor profiles are available to book yet.</p>
+              )}
+            </div>
+          </Card>
+        )}
+
+        <div className="flex items-center gap-2">
+          <div className="bg-white border border-sage rounded-xl p-1 flex items-center text-xs">
+            {[
+              { key: 'all', label: `All (${meetings.length})` },
+              { key: 'incoming', label: `Incoming (${incoming.length})` },
+              { key: 'outgoing', label: `Outgoing (${outgoing.length})` },
+            ].map((tab) => (
+              <button
+                key={tab.key}
+                onClick={() => setRequestTab(tab.key)}
+                className={`px-3 py-1.5 rounded-lg font-bold transition-all ${
+                  requestTab === tab.key ? 'bg-forest text-white' : 'text-charcoal hover:bg-sage/40'
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+          <span className="text-xs text-charcoal-muted flex items-center gap-1">
+            <Users className="w-3.5 h-3.5" /> Meeting requests
+          </span>
+        </div>
+
         {viewMode === 'calendar' ? (
           <div className="space-y-6">
-            <CalendarView meetings={meetings} />
-
+            <CalendarView meetings={tabMeetings} onEventClick={setDetailMeeting} />
             <div className="space-y-3">
               <h3 className="text-base font-bold text-charcoal">Session Queue Details</h3>
               <RecentMeetings
-                meetings={meetings}
+                meetings={tabMeetings}
                 role={user?.role || 'startup'}
                 onUpdateStatus={handleUpdateStatus}
+                onViewDetails={setDetailMeeting}
+                busyId={busyId}
               />
             </div>
           </div>
@@ -178,24 +258,23 @@ export default function MeetingsPage() {
               <p className="text-xs text-charcoal-muted">Filterable log of all investor interactions</p>
             </div>
             <RecentMeetings
-              meetings={meetings}
+              meetings={tabMeetings}
               role={user?.role || 'startup'}
               onUpdateStatus={handleUpdateStatus}
+              onViewDetails={setDetailMeeting}
+              busyId={busyId}
             />
           </Card>
         )}
 
-        {/* Booking Modal */}
         <BookingModal
           isOpen={bookingOpen}
           onClose={() => setBookingOpen(false)}
           investor={selectedInvestor}
-          onBookingSuccess={() => {
-            loadMeetings();
-          }}
+          onBookingSuccess={() => loadMeetings()}
         />
+        <MeetingDetailsModal meeting={detailMeeting} onClose={() => setDetailMeeting(null)} />
       </div>
     </DashboardLayout>
   );
 }
-
