@@ -25,7 +25,7 @@
    - [Mongoose Database Models (`models/`)](#mongoose-database-models-models)
 4. [Smart Weighted Matching Algorithm (0 to 100)](#4-smart-weighted-matching-algorithm-0-to-100)
 5. [Server-Side Double Booking Prevention](#5-server-side-double-booking-prevention)
-6. [Demo Accounts & 1-Click Authentication](#6-demo-accounts--1-click-authentication)
+6. [Accounts & Local Demo Data](#6-accounts--local-demo-data)
 7. [Local Setup & Production Build](#7-local-setup--production-build)
 8. [Vercel & Render Deployment Guide](#8-vercel--render-deployment-guide)
 
@@ -38,7 +38,7 @@
 Traditional fundraising suffers from cold email fatigue, opaque diligence, mismatched investment theses, and endless scheduling ping-pong. PitchConnect eliminates these bottlenecks through:
 - **Transparent 0–100 Weighted Compatibility Scoring**: Matching founders with investors whose check size, sector thesis, and stage criteria align with the startup.
 - **Audited Pitch Deck Diligence**: Secure PDF deck hosting with view tracking, download metrics, and 5-point investor rating scorecards.
-- **Anti-Collision Calendar Synchronizer**: Server-side double-booking checks and instant Google Meet link generation.
+- **Anti-Collision Calendar Synchronizer**: Server-side double-booking checks for investor meeting slots.
 - **Capital Mobilization Tracker**: Live progress monitoring comparing closed wire transfers to round targets.
 - **Institutional Governance**: Admin review queue for SEC Form D accreditation and corporate certificate validation.
 
@@ -55,11 +55,11 @@ Traditional fundraising suffers from cold email fatigue, opaque diligence, misma
 
 ### B. Authentication & Role-Based Entry
 1. **Registration (`/register`)**:
-   - The user fills out: Full Name, Email, Phone Number, Password, Confirm Password, and selects an **Account Role** (`Startup Founder`, `Accredited Investor`, or `Platform Administrator`).
+   - The user fills out: Full Name, Email, Phone Number, Password, Confirm Password, and selects an **Account Role** (`Startup Founder` or `Accredited Investor`).
    - The form is validated using a **Zod** schema with a `.refine()` rule ensuring `password === confirmPassword`.
    - On submission, the password is encrypted with `bcryptjs`, the user record is stored, and an encrypted **JWT cookie** (`httpOnly: true, sameSite: 'lax'`) is set.
 2. **Sign In (`/login`)**:
-   - The user inputs credentials or clicks one of the **1-Click Quick Demo Buttons** (`Founder`, `Investor`, or `Admin`).
+   - The user inputs their registered email and password. No demo credentials or 1-click sign-in shortcuts are provided.
    - The application checks credentials, verifies roles, sets the session cookie, and routes the user to their tailored dashboard.
 
 ### C. Startup Founder Flow
@@ -69,7 +69,7 @@ Traditional fundraising suffers from cold email fatigue, opaque diligence, misma
 2. **Profile & Financial Metrics (`/profile`)**:
    - The founder sets company specifics: Startup Name, Sector, Current Stage, Valuation Cap, Target Ask, Team Size, Location, and Traction/ARR.
 3. **Pitch Deck Upload & Diligence (`/pitch-decks`)**:
-   - The founder uploads their institutional pitch deck (PDF format, up to 25MB).
+   - The founder uploads their institutional pitch deck (PDF format, up to 2MB).
    - An upload progress animation confirms processing. The system assigns a version number (e.g. `v1`, `v2`) and begins logging view and download counters.
    - The founder reviews written feedback and star ratings left by venture partners.
 4. **Investor Discovery & Meeting Request (`/discover`)**:
@@ -77,7 +77,7 @@ Traditional fundraising suffers from cold email fatigue, opaque diligence, misma
    - The founder inspects the **Match Percentage** badge (e.g. `94% Fit`) to understand why that investor was recommended.
    - Clicking **"Request Pitch Slot"** opens the `BookingModal`, allowing the founder to choose a calendar date, time slot, agenda, and pitch questions.
 5. **Session Calendar (`/meetings`)**:
-   - Visualizes all requested, confirmed, and past meetings in monthly or list views. When an investor accepts, an instant Google Meet room link is generated for the call.
+   - Visualizes all requested, confirmed, and past meetings in monthly or list views. Meeting links are only displayed when one has been explicitly recorded for the booking.
 6. **In-App Messaging (`/messages`)**:
    - The founder chats directly with interested investors to share additional diligence items, answer follow-up questions, and coordinate meetings.
 7. **Funding Tracker (`/funding`)**:
@@ -102,8 +102,10 @@ Traditional fundraising suffers from cold email fatigue, opaque diligence, misma
    - Audits corporate incorporation filings and SEC accreditation documents. Clicking **"Approve"** grants the gold `Verified Partner` badge to that profile.
 3. **User Management**:
    - Inspects registered accounts, assigns access levels, and audits platform safety.
-4. **Demo Data Reset**:
-   - Admin can trigger the `/api/seed` endpoint to reset demo data at any time.
+4. **Demo Data (local only)**:
+   - The `/api/seed` HTTP endpoint is disabled. Demo data is never reset over HTTP.
+   - Local seed data can be inserted (without overwriting existing records) with `npm run seed` and the explicit local-only variables described in `scripts/seed.js`.
+   - The first production admin is created once with `npm run bootstrap:admin`; see `docs/admin-bootstrap.md`.
 
 ---
 
@@ -260,11 +262,11 @@ Project Next/
 ### Authentication & Access Control
 
 - **`app/login/page.jsx`**:
-  Client-rendered login page. Includes form fields with email/password validation, links to registration and password reset, and 1-click test buttons to instantly sign in as Founder, Investor, or Admin.
+  Client-rendered login page. Includes email/password fields, links to registration and password reset, and role-based routing after a successful sign-in.
 - **`app/register/page.jsx`**:
-  Registration portal. Collects Full Name, Email, Phone, Role, Password, and Confirm Password. Integrates with the backend Zod validation to ensure passwords match before account creation.
+  Registration portal. Collects Full Name, Email, Phone, a founder/investor Role, Password, and Confirm Password. Integrates with the backend Zod validation to ensure passwords match before account creation.
 - **`app/forgot-password/page.jsx`**:
-  Password reset request interface. Collects the user's email and provides clear verification instructions upon submission.
+  Password reset information page. It honestly states that self-service reset is unavailable because no email delivery provider is configured.
 
 ---
 
@@ -279,7 +281,7 @@ Project Next/
 - **`app/dashboard/investor/page.jsx`**:
   Console for investors. Displays deal flow KPIs, Recharts sector distribution pie chart, incoming pitch requests with one-click Accept/Decline actions, and recent pitch deck uploads.
 - **`app/dashboard/admin/page.jsx`**:
-  Administrator governance console. Displays platform-wide metrics, the SEC credential verification queue, registered user management table, and demo database reset button.
+  Administrator governance console. Displays platform-wide metrics, the credential verification queue, and a registered user management table. It does not reset or seed data.
 
 ---
 
@@ -292,9 +294,9 @@ Project Next/
 - **`app/discover/page.jsx`**:
   Investor discovery engine. Features keyword search, multi-parameter filtering (industry, stage, location, check size), sorting, pagination, bookmarking, and 0–100 compatibility match badges.
 - **`app/meetings/page.jsx`**:
-  Meeting and calendar coordinator. Renders month and list views, displays meeting statuses, provides Google Meet room links, and opens the booking modal.
+  Meeting and calendar coordinator. Renders month and list views, displays meeting statuses, shows any recorded meeting links, and opens the booking modal.
 - **`app/pitch-decks/page.jsx`**:
-  Pitch deck management and diligence hub. Handles PDF uploads (with validation up to 25MB), file downloads, view counters, and the investor scorecard review system (1–5 ratings and written feedback).
+  Pitch deck management and diligence hub. Handles authenticated PDF uploads (up to 2MB), protected file downloads, view counters, and the investor scorecard review system (1–5 ratings and written feedback).
 - **`app/messages/page.jsx`**:
   Direct in-app messaging. Displays conversation threads, unread indicators, chat history, and real-time message sending.
 - **`app/compare/page.jsx`**:
@@ -333,7 +335,7 @@ Project Next/
   Accepts investor ratings (1–5 across 4 categories) and written feedback, saves the review, and notifies the founder.
 - **`app/api/meetings/route.js`**:
   - `GET`: Returns meetings filtered by the authenticated user's role.
-  - `POST`: Enforces server-side double booking prevention, generates a Google Meet link, creates the meeting record with `Pending` status, and notifies the investor.
+  - `POST`: Enforces server-side double booking prevention, creates the meeting record with `Pending` status, and notifies the investor.
 - **`app/api/meetings/[id]/route.js`**:
   `PATCH`: Updates meeting status (`Accepted`, `Rejected`, `Cancelled`) and notifies the counterpart.
 - **`app/api/messages/route.js`**:
@@ -383,7 +385,7 @@ Project Next/
 - **`components/dashboard/IndustryPieChart.jsx`**:
   Client-rendered Recharts PieChart depicting sector allocation percentages.
 - **`components/dashboard/RecentMeetings.jsx`**:
-  Actionable meeting list with status badges, Google Meet links, and Accept/Decline action buttons.
+  Actionable meeting list with status badges, any recorded meeting links, and Accept/Decline action buttons.
 - **`components/investor/InvestorCard.jsx`**:
   Investor profile card showing title, firm, check size range, sector badges, match score, and request buttons.
 - **`components/investor/InvestorFilters.jsx`**:
@@ -492,19 +494,14 @@ Meeting collisions are prevented at the API layer in `app/api/meetings/route.js`
 
 ---
 
-## 6. Demo Accounts & 1-Click Authentication
+## 6. Accounts & Local Demo Data
 
-You can sign in immediately using these pre-seeded accounts:
+No account has a hardcoded or embedded password, and there are no 1-click sign-in shortcuts. Use the credentials you created yourself:
 
-| Persona | Email | Password | Pre-configured Data |
-|---|---|---|---|
-| **Startup Founder** | `sarah.chen@zenithai.com` | `founder123` | Founder of **Zenith AI** (Seed stage, \$1.5M ask, \$950k secured) |
-| **Startup Founder 2** | `marcus@greenpulse.io` | `founder123` | Founder of **GreenPulse Energy** (Series A, \$3.0M ask) |
-| **Accredited Investor** | `david@emeraldventures.vc` | `investor123` | Managing Partner at **Emerald Capital** (\$500k – \$2.5M check) |
-| **Accredited Investor 2**| `victoria@apexhorizon.com` | `investor123` | Founding Partner at **Apex Horizon Ventures** (\$1.0M – \$5.0M) |
-| **Platform Administrator**| `admin@pitchconnect.com` | `admin123` | Access to SEC verification queue and user accounts |
-
-*(The [Login Page](http://localhost:3000/login) includes **1-Click Quick Demo Buttons** to populate these credentials instantly).*
+- Founders and investors register through `/register` with their own email and password.
+- The first administrator is created once from a terminal with `npm run bootstrap:admin`. See `docs/admin-bootstrap.md`. Never put bootstrap credentials in Vercel or in source control.
+- Local demo records can be inserted only with `npm run seed` in a development environment, using operator-supplied passwords and an explicit database confirmation. The script only inserts missing records; it never overwrites or deletes data.
+- The `/api/seed` HTTP endpoint is disabled; demo data cannot be reset through the web app.
 
 ---
 

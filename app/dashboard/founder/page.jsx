@@ -33,6 +33,7 @@ export default function FounderDashboard() {
     notifications: [],
   });
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
 
   useEffect(() => {
     async function loadDashboard() {
@@ -51,6 +52,12 @@ export default function FounderDashboard() {
         const decks = deckRes.ok ? await deckRes.json() : { decks: [] };
         const notifs = notifRes.ok ? await notifRes.json() : { notifications: [] };
 
+        if (!meRes.ok || !meetRes.ok || !matchRes.ok || !deckRes.ok || !notifRes.ok) {
+          setError('Some dashboard data could not be loaded. Please refresh.');
+        } else {
+          setError('');
+        }
+
         setData({
           user: me.user || null,
           startup: me.profile || null,
@@ -61,6 +68,7 @@ export default function FounderDashboard() {
         });
       } catch (err) {
         console.error('Founder dashboard load error:', err);
+        setError('Unable to load dashboard data. Please refresh.');
       } finally {
         setLoading(false);
       }
@@ -69,20 +77,15 @@ export default function FounderDashboard() {
     loadDashboard();
   }, []);
 
-  const startup = data.startup || {
-    startupName: 'Zenith AI',
-    fundingRequired: 1500000,
-    fundingRaised: 950000,
-    currentValuation: 8500000,
-  };
+  const startup = data.startup || {};
 
   const totalMeetings = data.meetings.length;
   const acceptedMeetings = data.meetings.filter((m) => m.status === 'Accepted').length;
   const pendingMeetings = data.meetings.filter((m) => m.status === 'Pending').length;
 
-  const target = startup.fundingRequired || 1500000;
-  const raised = startup.fundingRaised || 950000;
-  const progressPercent = Math.round((raised / target) * 100);
+  const target = Number(startup.fundingRequired) || 0;
+  const raised = Number(startup.fundingRaised) || 0;
+  const progressPercent = target > 0 ? Math.round((raised / target) * 100) : 0;
 
   if (loading) return <LoadingSpinner fullScreen label="Loading your dashboard..." />;
 
@@ -128,6 +131,17 @@ export default function FounderDashboard() {
           </Link>
         </div>
       </div>
+
+      {(error || !data.startup) && (
+        <div role="alert" className="p-4 rounded-2xl bg-red-50 border border-red-200 text-red-700 text-xs font-semibold flex items-center gap-2">
+          <AlertCircle className="w-4 h-4 shrink-0" />
+          <span>
+            {error
+              ? 'Live dashboard data could not be loaded. Values below may be incomplete.'
+              : 'No startup profile found yet. Complete your profile to see live funding figures.'}
+          </span>
+        </div>
+      )}
 
       {/* KPI Stats Grid */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -208,8 +222,8 @@ export default function FounderDashboard() {
                   </span>
                 </div>
                 <div className="flex items-center justify-between text-[11px] text-charcoal-muted pt-2 border-t border-sage/40">
-                  <span>Views: {data.decks[0].viewsCount || 38}</span>
-                  <span>Downloads: {data.decks[0].downloadsCount || 16}</span>
+                  <span>Views: {data.decks[0].viewsCount || 0}</span>
+                  <span>Downloads: {data.decks[0].downloadsCount || 0}</span>
                 </div>
                 <a
                   href={data.decks[0].fileUrl}
@@ -274,37 +288,46 @@ export default function FounderDashboard() {
           </div>
 
           <div className="space-y-3">
-            {data.matches.map((item) => (
-              <div
-                key={item.investor._id}
-                className="p-3.5 rounded-2xl bg-ivory border border-sage/60 hover:border-emerald/40 transition-all flex items-center justify-between gap-3"
-              >
-                <div className="flex items-center gap-3 min-w-0">
-                  <div className="w-10 h-10 rounded-xl bg-forest text-white flex items-center justify-center font-bold text-sm shrink-0 border border-emerald/40">
-                    {item.investor.fullName?.charAt(0)}
-                  </div>
-                  <div className="truncate">
-                    <h4 className="text-xs font-bold text-charcoal truncate">
-                      {item.investor.fullName}
-                    </h4>
-                    <p className="text-[11px] text-charcoal-muted truncate">
-                      {item.investor.organization} • {item.investor.location}
-                    </p>
-                  </div>
-                </div>
-
-                <div className="flex items-center gap-2 shrink-0">
-                  <Badge variant="emerald" size="sm">
-                    {item.matchPercentage}% Fit
-                  </Badge>
-                  <Link href={`/discover`}>
-                    <Button size="sm" variant="primary">
-                      Pitch
-                    </Button>
-                  </Link>
-                </div>
+            {data.matches.filter((item) => item.investor).length === 0 ? (
+              <div className="p-6 text-center rounded-2xl bg-ivory border border-sage/60">
+                <p className="text-xs font-semibold text-charcoal">No compatibility matches yet</p>
+                <p className="text-[10px] text-charcoal-muted mt-1">
+                  Complete your startup profile to see matched investors.
+                </p>
               </div>
-            ))}
+            ) : (
+              data.matches.filter((item) => item.investor).map((item) => (
+                <div
+                  key={item.investor._id}
+                  className="p-3.5 rounded-2xl bg-ivory border border-sage/60 hover:border-emerald/40 transition-all flex items-center justify-between gap-3"
+                >
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div className="w-10 h-10 rounded-xl bg-forest text-white flex items-center justify-center font-bold text-sm shrink-0 border border-emerald/40">
+                      {item.investor.fullName?.charAt(0) || 'I'}
+                    </div>
+                    <div className="truncate">
+                      <h4 className="text-xs font-bold text-charcoal truncate">
+                        {item.investor.fullName}
+                      </h4>
+                      <p className="text-[11px] text-charcoal-muted truncate">
+                        {item.investor.organization} • {item.investor.location}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-2 shrink-0">
+                    <Badge variant="emerald" size="sm">
+                      {item.matchPercentage}% Fit
+                    </Badge>
+                    <Link href={`/discover`}>
+                      <Button size="sm" variant="primary">
+                        Pitch
+                      </Button>
+                    </Link>
+                  </div>
+                </div>
+              ))
+            )}
           </div>
         </Card>
 

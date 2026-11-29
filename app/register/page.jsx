@@ -152,7 +152,6 @@ export default function RegisterPage() {
               options={[
                 { value: 'startup', label: 'Startup Founder (Fundraising)' },
                 { value: 'investor', label: 'Accredited Investor / VC' },
-                { value: 'admin', label: 'Platform Administrator' },
               ]}
               error={errors.role}
             />

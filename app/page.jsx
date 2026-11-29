@@ -51,7 +51,7 @@ export default function LandingPage() {
     {
       step: '03',
       title: 'Book Direct Pitch Meetings',
-      desc: 'Request synchronized calendar slots with zero email friction, integrated Google Meet rooms, and automated double-booking prevention.',
+      desc: 'Request synchronized calendar slots with zero email friction and automated double-booking prevention.',
     },
     {
       step: '04',
@@ -224,7 +224,7 @@ export default function LandingPage() {
                 <div className="p-4 border rounded-2xl bg-ivory border-sage/60">
                   <span className="text-[11px] font-bold text-charcoal-muted uppercase">Pitch Meetings</span>
                   <p className="mt-1 text-2xl font-extrabold text-charcoal">14 Confirmed</p>
-                  <p className="mt-2 text-xs text-charcoal-muted">Next: David Sterling (Emerald Capital) â€“ Today 10:30 AM</p>
+                  <p className="mt-2 text-xs text-charcoal-muted">Next: David Sterling (Emerald Capital) – Today 10:30 AM</p>
                 </div>
 
                 <div className="p-4 border rounded-2xl bg-ivory border-sage/60">
@@ -307,7 +307,7 @@ export default function LandingPage() {
                   />
                   <div>
                     <h3 className="text-sm font-bold text-charcoal">{inv.name}</h3>
-                    <p className="text-xs font-semibold text-emerald-hover">{inv.role} â€¢ {inv.firm}</p>
+                    <p className="text-xs font-semibold text-emerald-hover">{inv.role} • {inv.firm}</p>
                     <p className="text-[11px] text-charcoal-muted">{inv.location}</p>
                   </div>
                 </div>
@@ -354,7 +354,7 @@ export default function LandingPage() {
                 <h3 className="text-base font-bold text-charcoal">{stp.name}</h3>
                 <Badge variant="forest" size="sm">{stp.stage}</Badge>
               </div>
-              <p className="mt-2 text-xs text-charcoal-muted">Founded by {stp.founder} â€¢ {stp.industry}</p>
+              <p className="mt-2 text-xs text-charcoal-muted">Founded by {stp.founder} • {stp.industry}</p>
 
               <div className="grid grid-cols-2 gap-2 p-3 mt-4 text-xs border bg-ivory rounded-xl border-sage/60">
                 <div>

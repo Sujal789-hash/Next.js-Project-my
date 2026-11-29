@@ -45,20 +45,6 @@ export default function LoginPage() {
     }
   };
 
-  const setDemoAccount = (role) => {
-    if (role === 'founder') {
-      setEmail('sarah.chen@zenithai.com');
-      setPassword('founder123');
-    } else if (role === 'investor') {
-      setEmail('david@emeraldventures.vc');
-      setPassword('investor123');
-    } else if (role === 'admin') {
-      setEmail('admin@pitchconnect.com');
-      setPassword('admin123');
-    }
-    setError('');
-  };
-
   return (
     <div className="min-h-screen bg-ivory flex flex-col justify-center py-12 sm:px-6 lg:px-8">
       <div className="sm:mx-auto sm:w-full sm:max-w-md text-center space-y-2">
@@ -130,42 +116,6 @@ export default function LoginPage() {
               <ArrowRight className="w-4 h-4 ml-1" />
             </Button>
           </form>
-
-          {/* Quick Demo Logins for Instant Testing */}
-          <div className="pt-4 border-t border-sage/40 space-y-3">
-            <div className="text-center">
-              <span className="text-[11px] font-bold uppercase tracking-wider text-charcoal-muted bg-ivory px-3 py-1 rounded-full border border-sage/60">
-                1-Click Quick Demo Sign-In
-              </span>
-            </div>
-
-            <div className="grid grid-cols-3 gap-2 pt-1">
-              <button
-                type="button"
-                onClick={() => setDemoAccount('founder')}
-                className="p-2 rounded-xl text-center border border-sage hover:border-emerald hover:bg-sage-light text-xs font-semibold text-charcoal transition-all"
-              >
-                <span className="block text-[10px] text-emerald-hover font-bold">Founder</span>
-                Sarah Chen
-              </button>
-              <button
-                type="button"
-                onClick={() => setDemoAccount('investor')}
-                className="p-2 rounded-xl text-center border border-sage hover:border-emerald hover:bg-sage-light text-xs font-semibold text-charcoal transition-all"
-              >
-                <span className="block text-[10px] text-gold-dark font-bold">Investor</span>
-                David S.
-              </button>
-              <button
-                type="button"
-                onClick={() => setDemoAccount('admin')}
-                className="p-2 rounded-xl text-center border border-sage hover:border-emerald hover:bg-sage-light text-xs font-semibold text-charcoal transition-all"
-              >
-                <span className="block text-[10px] text-forest font-bold">Admin</span>
-                Alexandra
-              </button>
-            </div>
-          </div>
 
           <div className="text-center text-xs text-charcoal-muted pt-2 border-t border-sage/30">
             Don't have an account yet?{' '}

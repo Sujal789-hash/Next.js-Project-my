@@ -1,25 +1,35 @@
 import { NextResponse } from 'next/server';
+import { isBuildTimeDynamicProbe } from '@/lib/environment';
 import { getUserFromRequest } from '@/lib/auth';
 import {
+  getAllUsers,
   getStartups,
   getInvestors,
   getMeetings,
   getVerifications,
-  getStore,
+  findUserById,
 } from '@/lib/dataService';
 
 export async function GET(request) {
   try {
-    const user = getUserFromRequest(request);
-    if (!user || user.role !== 'admin') {
+    const tokenUser = getUserFromRequest(request);
+    if (!tokenUser) {
+      return NextResponse.json({ success: false, message: 'Unauthorized' }, { status: 401 });
+    }
+
+    // Re-check the role from the database, not only the signed token claim.
+    const user = await findUserById(tokenUser.id);
+    if (!user || user.role !== 'admin' || user.status === 'suspended') {
       return NextResponse.json({ success: false, message: 'Admin access required' }, { status: 403 });
     }
 
-    const store = getStore();
-    const startups = await getStartups();
-    const investors = await getInvestors();
-    const meetings = await getMeetings();
-    const verifications = await getVerifications();
+    const [users, startups, investors, meetings, verifications] = await Promise.all([
+      getAllUsers(),
+      getStartups(),
+      getInvestors(),
+      getMeetings(),
+      getVerifications(),
+    ]);
 
     const totalFundingRequired = startups.reduce((acc, s) => acc + (Number(s.fundingRequired) || 0), 0);
     const totalFundingRaised = startups.reduce((acc, s) => acc + (Number(s.fundingRaised) || 0), 0);
@@ -30,7 +40,7 @@ export async function GET(request) {
     return NextResponse.json({
       success: true,
       stats: {
-        totalUsers: store.users.length,
+        totalUsers: users.length,
         totalStartups: startups.length,
         totalInvestors: investors.length,
         totalMeetings: meetings.length,
@@ -40,7 +50,7 @@ export async function GET(request) {
         totalFundingRaised,
         fundingProgressPercent: totalFundingRequired > 0 ? Math.round((totalFundingRaised / totalFundingRequired) * 100) : 0,
       },
-      usersList: store.users.map((u) => ({
+      usersList: users.map((u) => ({
         id: u._id,
         fullName: u.fullName,
         email: u.email,
@@ -52,7 +62,9 @@ export async function GET(request) {
       recentMeetings: meetings.slice(0, 10),
     });
   } catch (error) {
-    return NextResponse.json({ success: false, message: error.message }, { status: 500 });
+    if (!isBuildTimeDynamicProbe(error)) {
+      console.error('Admin stats error:', error.name || error.message || 'UnknownError');
+    }
+    return NextResponse.json({ success: false, message: 'An unexpected error occurred. Please try again.' }, { status: 500 });
   }
 }
-

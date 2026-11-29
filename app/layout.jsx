@@ -4,7 +4,7 @@ export const metadata = {
   title: 'PitchConnect – Where Ambitious Startups Meet Visionary Investors',
   description: 'The institutional venture matching, pitch deck due diligence, and investor calendar booking platform.',
   icons: {
-    icon: '/favicon.ico',
+    icon: '/icon.svg',
   },
 };
 

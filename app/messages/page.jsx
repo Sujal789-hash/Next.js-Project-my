@@ -3,7 +3,7 @@ import React, { useState, useEffect } from 'react';
 import DashboardLayout from '@/app/dashboard/layout';
 import ConversationList from '@/components/messaging/ConversationList';
 import ChatWindow from '@/components/messaging/ChatWindow';
-import { MessageSquare, Shield, Sparkles } from 'lucide-react';
+import { MessageSquare, Shield, Sparkles, AlertCircle } from 'lucide-react';
 import Badge from '@/components/ui/Badge';
 import LoadingSpinner from '@/components/ui/LoadingSpinner';
 
@@ -13,9 +13,11 @@ export default function MessagesPage() {
   const [activeConvId, setActiveConvId] = useState(null);
   const [messages, setMessages] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
 
-  // Load conversations
-  const loadConversations = async () => {
+  // Load conversations. preserveActive avoids resetting the selected thread
+  // after a mutation; the functional state update avoids stale closures.
+  const loadConversations = async (preserveActive = false) => {
     try {
       const [meRes, convRes] = await Promise.all([
         fetch('/api/auth/me'),
@@ -24,15 +26,29 @@ export default function MessagesPage() {
 
       const me = meRes.ok ? await meRes.json() : {};
       const convData = convRes.ok ? await convRes.json() : { conversations: [] };
+      const nextConversations = convData.conversations || [];
 
       setUser(me.user || null);
-      setConversations(convData.conversations || []);
+      setConversations(nextConversations);
 
-      if (convData.conversations?.length > 0 && !activeConvId) {
-        setActiveConvId(convData.conversations[0]._id);
+      setActiveConvId((current) => {
+        if (current && nextConversations.some((c) => c._id?.toString() === current.toString())) {
+          return current;
+        }
+        if (!preserveActive && nextConversations.length > 0) {
+          return nextConversations[0]._id;
+        }
+        return current;
+      });
+
+      if (!meRes.ok || !convRes.ok) {
+        setError('Unable to load all conversation data. Please retry.');
+      } else {
+        setError('');
       }
     } catch (e) {
       console.error(e);
+      setError('Unable to load conversations. Please retry.');
     } finally {
       setLoading(false);
     }
@@ -42,27 +58,43 @@ export default function MessagesPage() {
     loadConversations();
   }, []);
 
-  // Load messages whenever active conversation changes
+  // Load messages whenever active conversation changes. Previous thread data
+  // is cleared immediately so it can never appear under a new counterpart.
   useEffect(() => {
-    if (!activeConvId) return;
+    if (!activeConvId) {
+      setMessages([]);
+      return;
+    }
+
+    let cancelled = false;
+    setMessages([]);
+    setError('');
 
     const fetchMessages = async () => {
       try {
         const res = await fetch(`/api/messages?conversationId=${activeConvId}`);
-        if (res.ok) {
-          const data = await res.json();
-          setMessages(data.messages || []);
+        const data = await res.json().catch(() => ({}));
+        if (cancelled) return;
+        if (!res.ok || !data.success) {
+          setError(data?.message || 'Unable to load this conversation. Please retry.');
+          return;
         }
+        setMessages(data.messages || []);
       } catch (e) {
+        if (cancelled) return;
         console.error(e);
+        setError('Unable to load this conversation. Please retry.');
       }
     };
 
     fetchMessages();
+    return () => {
+      cancelled = true;
+    };
   }, [activeConvId]);
 
   const handleSendMessage = async (text) => {
-    if (!activeConvId) return;
+    if (!activeConvId) return false;
 
     try {
       const res = await fetch('/api/messages', {
@@ -74,17 +106,25 @@ export default function MessagesPage() {
         }),
       });
 
-      if (res.ok) {
-        const data = await res.json();
+      const data = await res.json();
+      if (res.ok && data.success) {
         setMessages((prev) => [...prev, data.message]);
-        loadConversations();
+        loadConversations(true);
+        setError('');
+        return true;
       }
+      setError(data?.message || 'Unable to send the message. Please retry.');
+      return false;
     } catch (e) {
       console.error(e);
+      setError('Unable to send the message. Please retry.');
+      return false;
     }
   };
 
-  const activeConv = conversations.find((c) => c._id === activeConvId);
+  const activeConv = conversations.find(
+    (c) => c._id?.toString() === activeConvId?.toString()
+  );
 
   if (loading) return <DashboardLayout><LoadingSpinner fullScreen label="Loading communications..." /></DashboardLayout>;
   return (
@@ -105,6 +145,13 @@ export default function MessagesPage() {
             Confidential Venture Channel
           </Badge>
         </div>
+
+        {error && (
+          <div role="alert" className="p-4 rounded-2xl bg-red-50 border border-red-200 text-red-700 text-xs font-semibold flex items-center gap-2">
+            <AlertCircle className="w-4 h-4" />
+            <span>{error}</span>
+          </div>
+        )}
 
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           <div className="lg:col-span-1">

@@ -1,5 +1,5 @@
 'use client';
-import React, { useState, useEffect } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   Users,
   Building2,
@@ -16,7 +16,6 @@ import StatCard from '@/components/dashboard/StatCard';
 import VerificationTable from '@/components/admin/VerificationTable';
 import Card from '@/components/ui/Card';
 import Badge from '@/components/ui/Badge';
-import Button from '@/components/ui/Button';
 import LoadingSpinner from '@/components/ui/LoadingSpinner';
 import { formatINR } from '@/lib/currency';
 
@@ -26,6 +25,12 @@ export default function AdminDashboard() {
   const [verifications, setVerifications] = useState([]);
   const [loading, setLoading] = useState(true);
   const [message, setMessage] = useState('');
+  const [error, setError] = useState('');
+  const messageTimer = useRef(null);
+
+  useEffect(() => () => {
+    if (messageTimer.current) clearTimeout(messageTimer.current);
+  }, []);
 
   const loadAdminData = async () => {
     try {
@@ -34,18 +39,31 @@ export default function AdminDashboard() {
         fetch('/api/admin/verify'),
       ]);
 
-      if (statsRes.ok) {
-        const sData = await statsRes.json();
-        setStats(sData.stats);
-        setUsersList(sData.usersList || []);
+      const statsData = statsRes.ok ? await statsRes.json() : null;
+      const verifyData = verRes.ok ? await verRes.json() : null;
+
+      if (!statsData?.success || !verifyData?.success) {
+        setError(
+          statsRes.status === 403 || verRes.status === 403
+            ? 'Admin access is required to view this console.'
+            : 'Unable to load live admin data. Please retry.'
+        );
+        setStats(null);
+        setUsersList([]);
+        setVerifications([]);
+        return;
       }
 
-      if (verRes.ok) {
-        const vData = await verRes.json();
-        setVerifications(vData.verifications || []);
-      }
+      setError('');
+      setStats(statsData.stats);
+      setUsersList(statsData.usersList || []);
+      setVerifications(verifyData.verifications || []);
     } catch (err) {
       console.error(err);
+      setError('Unable to load live admin data. Please retry.');
+      setStats(null);
+      setUsersList([]);
+      setVerifications([]);
     } finally {
       setLoading(false);
     }
@@ -63,26 +81,18 @@ export default function AdminDashboard() {
         body: JSON.stringify({ verificationId, status, adminNotes: `Reviewed via Admin Command Console.` }),
       });
       const data = await res.json();
-      if (data.success) {
+      if (res.ok && data.success) {
+        setError('');
         setMessage(`Verification ${status.toLowerCase()} successfully.`);
-        setTimeout(() => setMessage(''), 3000);
+        if (messageTimer.current) clearTimeout(messageTimer.current);
+        messageTimer.current = setTimeout(() => setMessage(''), 3000);
         loadAdminData();
+      } else {
+        setError(data?.message || 'Unable to update this verification. Please retry.');
       }
     } catch (e) {
       console.error(e);
-    }
-  };
-
-  const handleSeedDatabase = async () => {
-    try {
-      setMessage('Seeding database records...');
-      const res = await fetch('/api/seed', { method: 'POST' });
-      const data = await res.json();
-      setMessage(data.message);
-      setTimeout(() => setMessage(''), 4000);
-      loadAdminData();
-    } catch (e) {
-      setMessage('Seed operation failed: ' + e.message);
+      setError('Unable to update this verification. Please retry.');
     }
   };
 
@@ -105,12 +115,14 @@ export default function AdminDashboard() {
           </p>
         </div>
 
-        <div className="flex items-center gap-2.5">
-          <Button size="sm" variant="outline" onClick={handleSeedDatabase}>
-            Reset / Seed Demo Data
-          </Button>
-        </div>
       </div>
+
+      {error && (
+        <div role="alert" className="p-4 rounded-2xl bg-red-50 border border-red-200 text-red-700 text-xs font-semibold flex items-center gap-2">
+          <AlertCircle className="w-4 h-4" />
+          <span>{error}</span>
+        </div>
+      )}
 
       {message && (
         <div className="p-4 rounded-2xl bg-emerald/15 border border-emerald/30 text-emerald-hover text-xs font-semibold flex items-center gap-2">
@@ -123,29 +135,29 @@ export default function AdminDashboard() {
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <StatCard
           title="Total Registered Users"
-          value={stats?.totalUsers || 7}
+          value={stats?.totalUsers ?? 0}
           subtitle="Founders, VCs, and Staff"
           icon={Users}
         />
 
         <StatCard
           title="Startup Profiles"
-          value={stats?.totalStartups || 3}
-          subtitle={`Total Target: ${formatINR(stats?.totalFundingRequired || 525000000)}`}
+          value={stats?.totalStartups ?? 0}
+          subtitle={`Total Target: ${formatINR(stats?.totalFundingRequired ?? 0)}`}
           icon={Building2}
         />
 
         <StatCard
           title="Active Investors"
-          value={stats?.totalInvestors || 3}
+          value={stats?.totalInvestors ?? 0}
           subtitle="Institutional check writers"
           icon={Briefcase}
         />
 
         <StatCard
           title="Platform Meetings"
-          value={stats?.totalMeetings || 3}
-          subtitle={`${stats?.acceptedMeetings || 2} accepted / confirmed`}
+          value={stats?.totalMeetings ?? 0}
+          subtitle={`${stats?.acceptedMeetings ?? 0} accepted / confirmed`}
           icon={Calendar}
         />
       </div>
@@ -160,7 +172,7 @@ export default function AdminDashboard() {
             </p>
           </div>
           <Badge variant="gold">
-            {stats?.pendingVerifications || verifications.filter((v) => v.status === 'Pending').length} Pending
+            {stats?.pendingVerifications ?? verifications.filter((v) => v.status === 'Pending').length} Pending
           </Badge>
         </div>
 

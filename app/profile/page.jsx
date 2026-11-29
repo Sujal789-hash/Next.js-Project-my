@@ -67,7 +67,13 @@ export default function ProfilePage() {
         if (res.ok) {
           const data = await res.json();
           setUser(data.user);
-          setProfileType(data.user.role === 'investor' ? 'investor' : 'startup');
+          setProfileType(
+            data.user.role === 'investor'
+              ? 'investor'
+              : data.user.role === 'admin'
+              ? 'admin'
+              : 'startup'
+          );
 
           if (data.profile) {
             if (data.user.role === 'investor') {
@@ -189,11 +195,17 @@ export default function ProfilePage() {
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-sage/60">
           <div>
             <h1 className="text-2xl font-extrabold text-charcoal tracking-tight">
-              {profileType === 'investor' ? 'Investor Thesis & Profile' : 'Startup Venture Profile'}
+              {profileType === 'investor'
+                ? 'Investor Thesis & Profile'
+                : profileType === 'admin'
+                ? 'Administrator Account'
+                : 'Startup Venture Profile'}
             </h1>
             <p className="text-xs text-charcoal-muted mt-1">
               {profileType === 'investor'
                 ? 'Configure your investment ticket range, stage preferences, and sector thesis.'
+                : profileType === 'admin'
+                ? 'Platform staff accounts do not require a founder or investor profile.'
                 : 'Manage verified business model metrics, valuation caps, and company information.'}
             </p>
           </div>
@@ -219,7 +231,18 @@ export default function ProfilePage() {
         )}
 
         {/* Profile Content */}
-        {profileType === 'investor' ? (
+        {profileType === 'admin' ? (
+          <Card className="space-y-3">
+            <h3 className="text-sm font-bold text-charcoal">Platform Administrator</h3>
+            <p className="text-xs text-charcoal-muted">
+              This account is used to review verifications and monitor platform activity.
+              Founder and investor profile forms are not applicable to staff accounts.
+            </p>
+            {user?.fullName && (
+              <p className="text-xs font-semibold text-forest">Signed in as {user.fullName}</p>
+            )}
+          </Card>
+        ) : profileType === 'investor' ? (
           /* Investor Form */
           <form onSubmit={handleInvestorSave} className="space-y-6">
             <Card className="space-y-4">

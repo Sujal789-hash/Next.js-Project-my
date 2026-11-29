@@ -74,8 +74,9 @@ const MeetingSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
-// Compound index to help check double booking per investor per date + time
-MeetingSchema.index({ investorId: 1, date: 1, startTime: 1 });
+// Unique index closes the race where two overlapping requests with the same
+// investor, date, and start time both pass the pre-check before either inserts.
+MeetingSchema.index({ investorId: 1, date: 1, startTime: 1 }, { unique: true });
 
 export default mongoose.models.Meeting || mongoose.model('Meeting', MeetingSchema);
 

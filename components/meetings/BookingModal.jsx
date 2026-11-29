@@ -1,5 +1,5 @@
 'use client';
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Calendar, Clock, Sparkles, AlertCircle, CheckCircle2 } from 'lucide-react';
 import Modal from '@/components/ui/Modal';
 import Input from '@/components/ui/Input';
@@ -25,6 +25,11 @@ export default function BookingModal({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState(false);
+  const successTimer = useRef(null);
+
+  useEffect(() => () => {
+    if (successTimer.current) clearTimeout(successTimer.current);
+  }, []);
 
   const timeSlots = [
     '09:00',
@@ -69,7 +74,7 @@ export default function BookingModal({
       }
 
       setSuccess(true);
-      setTimeout(() => {
+      successTimer.current = setTimeout(() => {
         setSuccess(false);
         onClose();
         if (onBookingSuccess) onBookingSuccess(data.meeting);
@@ -130,10 +135,22 @@ export default function BookingModal({
             />
 
             <Select
+              id="meeting-start-time"
               label="Preferred Slot (EST)"
               value={startTime}
               onChange={(e) => setStartTime(e.target.value)}
               options={timeSlots.map((slot) => ({ value: slot, label: slot }))}
+            />
+
+            <Select
+              id="meeting-duration"
+              label="Meeting Duration"
+              value={duration}
+              onChange={(e) => setDuration(e.target.value)}
+              options={[15, 30, 45, 60].map((mins) => ({
+                value: String(mins),
+                label: `${mins} minutes`,
+              }))}
             />
           </div>
 

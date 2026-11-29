@@ -18,7 +18,7 @@ export async function GET(request) {
       notifications,
     });
   } catch (error) {
-    return NextResponse.json({ success: false, message: error.message }, { status: 500 });
+    return NextResponse.json({ success: false, message: 'An unexpected error occurred. Please try again.' }, { status: 500 });
   }
 }
 
@@ -39,12 +39,18 @@ export async function PATCH(request) {
         await markNotificationRead(n._id);
       }
     } else if (notificationId) {
+      const ownNotification = notifs.find(
+        (n) => n._id.toString() === notificationId.toString()
+      );
+      if (!ownNotification) {
+        return NextResponse.json({ success: false, message: 'Notification not found' }, { status: 404 });
+      }
       await markNotificationRead(notificationId);
     }
 
     return NextResponse.json({ success: true, message: 'Notifications updated' });
   } catch (error) {
-    return NextResponse.json({ success: false, message: error.message }, { status: 500 });
+    return NextResponse.json({ success: false, message: 'An unexpected error occurred. Please try again.' }, { status: 500 });
   }
 }
 

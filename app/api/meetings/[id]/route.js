@@ -1,6 +1,11 @@
 import { NextResponse } from 'next/server';
 import { getUserFromRequest } from '@/lib/auth';
-import { updateMeetingStatus, getMeetings, createNotification } from '@/lib/dataService';
+import {
+  updateMeetingStatus,
+  getMeetings,
+  createNotification,
+  findUserById,
+} from '@/lib/dataService';
 
 export async function PATCH(request, { params }) {
   try {
@@ -24,13 +29,29 @@ export async function PATCH(request, { params }) {
       return NextResponse.json({ success: false, message: 'Meeting not found' }, { status: 404 });
     }
 
-    // Role verification
+    // Role verification, including a database-backed admin check.
     const isInvestor = targetMeeting.investorUserId?.toString() === user.id.toString();
     const isFounder = targetMeeting.founderUserId?.toString() === user.id.toString();
-    const isAdmin = user.role === 'admin';
+    const dbUser = await findUserById(user.id);
+    const isAdmin = !!dbUser && dbUser.role === 'admin' && dbUser.status !== 'suspended';
 
     if (!isInvestor && !isFounder && !isAdmin) {
       return NextResponse.json({ success: false, message: 'Forbidden' }, { status: 403 });
+    }
+
+    // Only the investor can accept/reject a request; only the founder can
+    // cancel it. Administrators retain full control.
+    const allowedStatuses = isAdmin
+      ? ['Accepted', 'Rejected', 'Cancelled', 'Completed']
+      : isInvestor
+      ? ['Accepted', 'Rejected']
+      : ['Cancelled'];
+
+    if (!allowedStatuses.includes(status)) {
+      return NextResponse.json(
+        { success: false, message: 'You are not allowed to set this meeting status' },
+        { status: 403 }
+      );
     }
 
     const updated = await updateMeetingStatus(id, status, {
@@ -61,7 +82,7 @@ export async function PATCH(request, { params }) {
       meeting: updated,
     });
   } catch (error) {
-    return NextResponse.json({ success: false, message: error.message }, { status: 500 });
+    return NextResponse.json({ success: false, message: 'An unexpected error occurred. Please try again.' }, { status: 500 });
   }
 }
 

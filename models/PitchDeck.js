@@ -25,6 +25,12 @@ const PitchDeckSchema = new mongoose.Schema(
       type: String,
       required: true,
     },
+    // Stored only for decks uploaded through the app. Excluded from list
+    // queries so deck listings never ship PDF bytes to the browser.
+    fileData: {
+      type: Buffer,
+      select: false,
+    },
     version: {
       type: Number,
       default: 1,
@@ -40,6 +46,12 @@ const PitchDeckSchema = new mongoose.Schema(
     isActive: {
       type: Boolean,
       default: true,
+    },
+    // Private and inactive decks are visible only to their owner and admins.
+    visibility: {
+      type: String,
+      enum: ['public', 'private'],
+      default: 'public',
     },
     notes: {
       type: String,

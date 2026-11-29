@@ -91,7 +91,7 @@ export default function RecentMeetings({
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-xl bg-forest text-white hover:bg-forest-light shadow-sm transition-colors"
               >
                 <Video className="w-3.5 h-3.5" />
-                <span>Join Google Meet</span>
+                <span>Join meeting</span>
                 <ArrowUpRight className="w-3 h-3" />
               </a>
             )}

@@ -14,6 +14,7 @@ import {
   ChevronLeft,
   ChevronRight,
   ShieldCheck,
+  AlertCircle,
 } from 'lucide-react';
 import DashboardLayout from '@/app/dashboard/layout';
 import InvestorCard from '@/components/investor/InvestorCard';
@@ -29,6 +30,7 @@ export default function DiscoverPage() {
   const [matchesMap, setMatchesMap] = useState({});
   const [favorites, setFavorites] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
 
   // Filters state
   const [filters, setFilters] = useState({
@@ -63,7 +65,7 @@ export default function DiscoverPage() {
 
       const mMap = {};
       (matchData.matches || []).forEach((m) => {
-        mMap[m.investor._id] = m;
+        if (m?.investor?._id) mMap[m.investor._id] = m;
       });
       setMatchesMap(mMap);
 
@@ -72,8 +74,15 @@ export default function DiscoverPage() {
           .filter((f) => f.targetType === 'investor')
           .map((f) => f.targetId.toString())
       );
+
+      if (!invRes.ok || !matchRes.ok || !favRes.ok) {
+        setError('Some discovery data could not be loaded. Please retry.');
+      } else {
+        setError('');
+      }
     } catch (e) {
       console.error(e);
+      setError('Unable to load discovery data. Please retry.');
     } finally {
       setLoading(false);
     }
@@ -109,15 +118,22 @@ export default function DiscoverPage() {
           targetId: investorId,
         }),
       });
-      if (res.ok) {
+      const data = await res.json();
+      if (res.ok && data.success) {
         setFavorites((prev) =>
-          prev.includes(investorId)
+          data.action === 'removed'
             ? prev.filter((id) => id !== investorId)
+            : prev.includes(investorId)
+            ? prev
             : [...prev, investorId]
         );
+        setError('');
+      } else {
+        setError(data?.message || 'Unable to update favorites. Please retry.');
       }
     } catch (e) {
       console.error(e);
+      setError('Unable to update favorites. Please retry.');
     }
   };
 
@@ -136,11 +152,16 @@ export default function DiscoverPage() {
           content: `Hello ${investor.fullName}, I am interested in connecting regarding our pitch materials.`,
         }),
       });
-      if (res.ok) {
+      const data = await res.json();
+      if (res.ok && data.success) {
+        setError('');
         router.push('/messages');
+      } else {
+        setError(data?.message || 'Unable to start the conversation. Please retry.');
       }
     } catch (e) {
-      router.push('/messages');
+      console.error(e);
+      setError('Unable to start the conversation. Please retry.');
     }
   };
 
@@ -179,9 +200,9 @@ export default function DiscoverPage() {
         const scoreB = matchesMap[b._id]?.matchPercentage || 0;
         return scoreB - scoreA;
       } else if (filters.sortBy === 'checkSize') {
-        return b.checkSizeMax - a.checkSizeMax;
+        return (Number(b.checkSizeMax) || 0) - (Number(a.checkSizeMax) || 0);
       } else {
-        return a.fullName.localeCompare(b.fullName);
+        return String(a.fullName || '').localeCompare(String(b.fullName || ''));
       }
     });
 
@@ -212,7 +233,7 @@ export default function DiscoverPage() {
             <span className="text-xs font-semibold text-charcoal-muted">Sort by:</span>
             <select
               value={filters.sortBy}
-              onChange={(e) => setFilters({ ...filters, sortBy: e.target.value })}
+              onChange={(e) => handleFilterChange('sortBy', e.target.value)}
               className="bg-white border border-sage-dark/60 rounded-xl px-3 py-1.5 text-xs font-semibold text-charcoal focus:outline-none focus:border-forest"
             >
               <option value="match">Match Score (Highest)</option>
@@ -221,6 +242,13 @@ export default function DiscoverPage() {
             </select>
           </div>
         </div>
+
+        {error && (
+          <div role="alert" className="p-4 rounded-2xl bg-red-50 border border-red-200 text-red-700 text-xs font-semibold flex items-center gap-2">
+            <AlertCircle className="w-4 h-4" />
+            <span>{error}</span>
+          </div>
+        )}
 
         {/* Filter Bar */}
         <InvestorFilters

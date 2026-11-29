@@ -97,7 +97,7 @@ export default function MeetingsPage() {
               <span>Pitch Meeting & Calendar Synchronizer</span>
             </h1>
             <p className="text-xs text-charcoal-muted mt-1">
-              Synchronize direct pitch slots with automated double-booking prevention and Google Meet integration.
+              Synchronize direct pitch slots with automated double-booking prevention.
             </p>
           </div>
 

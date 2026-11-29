@@ -47,7 +47,7 @@ export async function GET(request) {
       matches,
     });
   } catch (error) {
-    return NextResponse.json({ success: false, message: error.message }, { status: 500 });
+    return NextResponse.json({ success: false, message: 'An unexpected error occurred. Please try again.' }, { status: 500 });
   }
 }
 

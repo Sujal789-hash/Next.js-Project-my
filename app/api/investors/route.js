@@ -58,7 +58,7 @@ export async function GET(request) {
 
     return NextResponse.json({ success: true, count: investors.length, investors });
   } catch (error) {
-    return NextResponse.json({ success: false, message: error.message }, { status: 500 });
+    return NextResponse.json({ success: false, message: 'An unexpected error occurred. Please try again.' }, { status: 500 });
   }
 }
 
@@ -97,7 +97,7 @@ export async function POST(request) {
       investor: updated,
     });
   } catch (error) {
-    return NextResponse.json({ success: false, message: error.message }, { status: 500 });
+    return NextResponse.json({ success: false, message: 'An unexpected error occurred. Please try again.' }, { status: 500 });
   }
 }
 

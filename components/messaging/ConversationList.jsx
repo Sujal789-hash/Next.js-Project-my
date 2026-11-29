@@ -29,7 +29,7 @@ export default function ConversationList({
 
       <div className="divide-y divide-sage/40 max-h-[550px] overflow-y-auto">
         {conversations.map((conv) => {
-          const isActive = conv._id === activeId;
+          const isActive = conv._id?.toString() === activeId?.toString();
           const counterpart = conv.counterpart || {};
 
           return (

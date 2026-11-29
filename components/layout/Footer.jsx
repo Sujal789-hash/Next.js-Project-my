@@ -67,9 +67,9 @@ export default function Footer() {
         <div className="mt-12 pt-8 border-t border-forest/60 flex flex-col sm:flex-row items-center justify-between text-xs text-sage/60">
           <p>© {new Date().getFullYear()} PitchConnect Inc. All rights reserved.</p>
           <div className="flex items-center gap-6 mt-4 sm:mt-0">
-            <a href="#" className="hover:text-white">Privacy Policy</a>
-            <a href="#" className="hover:text-white">Terms of Protocol</a>
-            <a href="#" className="hover:text-white">Security Compliance</a>
+            <Link href="/legal/privacy" className="hover:text-white">Privacy Policy</Link>
+            <Link href="/legal/terms" className="hover:text-white">Terms of Protocol</Link>
+            <Link href="/legal/security" className="hover:text-white">Security Compliance</Link>
           </div>
         </div>
       </div>

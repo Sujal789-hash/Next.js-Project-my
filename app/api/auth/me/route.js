@@ -37,7 +37,7 @@ export async function GET(request) {
     });
   } catch (error) {
     return NextResponse.json(
-      { success: false, message: error.message },
+      { success: false, message: 'Unable to load your session. Please try again.' },
       { status: 500 }
     );
   }

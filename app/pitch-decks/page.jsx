@@ -36,6 +36,7 @@ export default function PitchDecksPage() {
   const [uploading, setUploading] = useState(false);
   const [uploadProgress, setUploadProgress] = useState(0);
   const [uploadError, setUploadError] = useState('');
+  const [pageError, setPageError] = useState('');
 
   // Review modal state (for investors)
   const [reviewModalOpen, setReviewModalOpen] = useState(false);
@@ -47,7 +48,7 @@ export default function PitchDecksPage() {
     financialProjectionsRating: 4,
     overallRating: 5,
     writtenFeedback: '',
-    interestLevel: 'High',
+    interestLevel: 'Moderate',
   });
   const [submittingReview, setSubmittingReview] = useState(false);
 
@@ -60,6 +61,10 @@ export default function PitchDecksPage() {
 
       const me = meRes.ok ? await meRes.json() : {};
       const deckData = deckRes.ok ? await deckRes.json() : { decks: [] };
+      let loadError = '';
+
+      if (!meRes.ok) loadError = 'Unable to verify your account. Please refresh.';
+      if (!deckRes.ok) loadError = 'Unable to load pitch decks. Please refresh.';
 
       setUser(me.user || null);
       setDecks(deckData.decks || []);
@@ -70,10 +75,14 @@ export default function PitchDecksPage() {
         if (startupDetailsRes.ok) {
           const sData = await startupDetailsRes.json();
           setReviews(sData.reviews || []);
+        } else if (!loadError) {
+          loadError = 'Unable to load pitch deck reviews. Please refresh.';
         }
       }
+      setPageError(loadError);
     } catch (e) {
       console.error(e);
+      setPageError('Unable to load pitch decks. Please refresh.');
     } finally {
       setLoading(false);
     }
@@ -92,8 +101,8 @@ export default function PitchDecksPage() {
       return;
     }
 
-    if (selected.size > 25 * 1024 * 1024) {
-      setUploadError('File exceeds 25MB maximum limit.');
+    if (selected.size > 2 * 1024 * 1024) {
+      setUploadError('File exceeds the 2MB maximum limit.');
       return;
     }
 
@@ -113,53 +122,59 @@ export default function PitchDecksPage() {
 
     setUploading(true);
     setUploadError('');
-    setUploadProgress(20);
-
-    // Simulated progress bar
-    const interval = setInterval(() => {
-      setUploadProgress((prev) => (prev < 90 ? prev + 20 : prev));
-    }, 200);
+    setUploadProgress(0);
 
     try {
-      // In production, file would be posted to Cloudinary / UploadThing / local storage
-      const res = await fetch('/api/pitch-decks', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          title: title || file.name,
-          fileName: file.name,
-          fileSize: file.size,
-          fileUrl: 'https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf',
-          notes,
-        }),
+      // Real upload with progress from the browser to our own persisted store.
+      await new Promise((resolve, reject) => {
+        const xhr = new XMLHttpRequest();
+        xhr.open('POST', '/api/pitch-decks');
+        xhr.upload.onprogress = (event) => {
+          if (event.lengthComputable) {
+            setUploadProgress(Math.round((event.loaded / event.total) * 100));
+          }
+        };
+        xhr.onload = () => {
+          let data = {};
+          try {
+            data = JSON.parse(xhr.responseText);
+          } catch (_) {}
+          if (xhr.status >= 200 && xhr.status < 300 && data.success) {
+            resolve(data);
+          } else {
+            reject(new Error(data.message || 'Upload failed'));
+          }
+        };
+        xhr.onerror = () => reject(new Error('Upload failed. Please check your connection.'));
+
+        const formData = new FormData();
+        formData.append('file', file);
+        formData.append('title', title || file.name);
+        formData.append('notes', notes);
+        xhr.send(formData);
       });
 
-      clearInterval(interval);
       setUploadProgress(100);
-
-      const data = await res.json();
-      if (!res.ok || !data.success) {
-        throw new Error(data.message || 'Upload failed');
-      }
-
-      setTimeout(() => {
-        setUploadModalOpen(false);
-        setUploading(false);
-        setUploadProgress(0);
-        setFile(null);
-        setTitle('');
-        setNotes('');
-        loadDecksAndReviews();
-      }, 500);
-    } catch (err) {
-      clearInterval(interval);
-      setUploadError(err.message);
+      setUploadModalOpen(false);
       setUploading(false);
+      setUploadProgress(0);
+      setFile(null);
+      setTitle('');
+      setNotes('');
+      loadDecksAndReviews();
+    } catch (err) {
+      setUploadError(err.message || 'Upload failed');
+      setUploading(false);
+      setUploadProgress(0);
     }
   };
 
   const handleSubmitReview = async (e) => {
     e.preventDefault();
+    if (!selectedStartupId) {
+      setPageError('Select a pitch deck before submitting a review.');
+      return;
+    }
     setSubmittingReview(true);
 
     try {
@@ -167,7 +182,7 @@ export default function PitchDecksPage() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          startupId: selectedStartupId || 'stp_1',
+          startupId: selectedStartupId,
           ...reviewForm,
         }),
       });
@@ -177,10 +192,11 @@ export default function PitchDecksPage() {
         throw new Error(data.message || 'Failed to submit feedback');
       }
 
+      setPageError('');
       setReviewModalOpen(false);
       loadDecksAndReviews();
     } catch (err) {
-      alert(err.message);
+      setPageError(err.message || 'Failed to submit feedback');
     } finally {
       setSubmittingReview(false);
     }
@@ -218,7 +234,13 @@ export default function PitchDecksPage() {
                 variant="primary"
                 size="md"
                 onClick={() => {
-                  setSelectedStartupId('stp_1');
+                  const target = decks[0]?.startupId?._id || decks[0]?.startupId;
+                  if (!target) {
+                    setPageError('No pitch deck is available to review yet.');
+                    return;
+                  }
+                  setPageError('');
+                  setSelectedStartupId(String(target));
                   setReviewModalOpen(true);
                 }}
               >
@@ -228,6 +250,13 @@ export default function PitchDecksPage() {
             )}
           </div>
         </div>
+
+        {pageError && (
+          <div role="alert" className="p-4 rounded-2xl bg-red-50 border border-red-200 text-red-700 text-xs font-semibold flex items-center gap-2">
+            <AlertCircle className="w-4 h-4" />
+            <span>{pageError}</span>
+          </div>
+        )}
 
         {/* Deck List Grid */}
         <div className="space-y-4">
@@ -239,9 +268,13 @@ export default function PitchDecksPage() {
           {decks.length === 0 ? (
             <div className="p-12 text-center bg-white rounded-3xl border border-sage/60">
               <FileText className="w-10 h-10 text-forest mx-auto mb-2 opacity-50" />
-              <h4 className="text-base font-bold text-charcoal">No Pitch Decks Uploaded</h4>
+              <h4 className="text-base font-bold text-charcoal">
+                {pageError ? 'Pitch decks could not be loaded' : 'No Pitch Decks Uploaded'}
+              </h4>
               <p className="text-xs text-charcoal-muted mt-1">
-                Upload your latest PDF investor memo to enable investor access and reviews.
+                {pageError
+                  ? 'Check the message above and refresh the page.'
+                  : 'Upload your latest PDF investor memo to enable investor access and reviews.'}
               </p>
             </div>
           ) : (
@@ -278,11 +311,11 @@ export default function PitchDecksPage() {
                     </div>
                     <div>
                       <span className="text-[10px] text-charcoal-muted uppercase block">Views</span>
-                      <span className="font-bold text-forest">{deck.viewsCount || 38}</span>
+                      <span className="font-bold text-forest">{deck.viewsCount || 0}</span>
                     </div>
                     <div>
                       <span className="text-[10px] text-charcoal-muted uppercase block">Downloads</span>
-                      <span className="font-bold text-emerald-hover">{deck.downloadsCount || 16}</span>
+                      <span className="font-bold text-emerald-hover">{deck.downloadsCount || 0}</span>
                     </div>
                   </div>
 
@@ -326,9 +359,13 @@ export default function PitchDecksPage() {
             {reviews.length === 0 ? (
               <div className="p-8 text-center bg-white rounded-3xl border border-sage/60">
                 <Star className="w-8 h-8 text-gold mx-auto mb-2 opacity-50" />
-                <h4 className="text-sm font-bold text-charcoal">No reviews submitted yet</h4>
+                <h4 className="text-sm font-bold text-charcoal">
+                  {pageError ? 'Reviews could not be loaded' : 'No reviews submitted yet'}
+                </h4>
                 <p className="text-xs text-charcoal-muted mt-1">
-                  Once investors evaluate your deck, ratings on business model, market opportunity, and unit economics will appear here.
+                  {pageError
+                    ? 'Check the message above and refresh the page.'
+                    : 'Once investors evaluate your deck, ratings on business model, market opportunity, and unit economics will appear here.'}
                 </p>
               </div>
             ) : (
@@ -389,11 +426,11 @@ export default function PitchDecksPage() {
           isOpen={uploadModalOpen}
           onClose={() => setUploadModalOpen(false)}
           title="Upload Verified Pitch Deck"
-          subtitle="Accepted formats: PDF only (maximum 25MB)"
+          subtitle="Accepted formats: PDF only (maximum 2MB)"
         >
           <form onSubmit={handleUploadSubmit} className="space-y-4">
             {uploadError && (
-              <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-xs text-red-700 flex items-center gap-2">
+              <div role="alert" className="p-3 rounded-xl bg-red-50 border border-red-200 text-xs text-red-700 flex items-center gap-2">
                 <AlertCircle className="w-4 h-4 shrink-0" />
                 <span>{uploadError}</span>
               </div>
@@ -413,7 +450,7 @@ export default function PitchDecksPage() {
                   {file ? file.name : 'Click to select or drop PDF pitch deck file'}
                 </p>
                 <p className="text-[10px] text-charcoal-muted">
-                  {file ? `${(file.size / 1000000).toFixed(2)} MB ready for upload` : 'PDF format up to 25MB'}
+                  {file ? `${(file.size / 1000000).toFixed(2)} MB ready for upload` : 'PDF format up to 2MB'}
                 </p>
               </label>
             </div>
@@ -484,6 +521,33 @@ export default function PitchDecksPage() {
           subtitle="Scorecard and feedback for startup founder"
         >
           <form onSubmit={handleSubmitReview} className="space-y-4">
+            <div>
+              <label
+                htmlFor="reviewDeckTarget"
+                className="block text-xs font-semibold text-charcoal uppercase tracking-wider mb-1.5"
+              >
+                Pitch Deck Under Review
+              </label>
+              <select
+                id="reviewDeckTarget"
+                value={selectedStartupId}
+                onChange={(e) => setSelectedStartupId(e.target.value)}
+                className="w-full border border-sage-dark/60 rounded-xl p-2 text-sm bg-white text-charcoal"
+                required
+              >
+                <option value="">Select a pitch deck</option>
+                {decks.map((deck) => {
+                  const targetId = deck.startupId?._id || deck.startupId;
+                  if (!targetId) return null;
+                  return (
+                    <option key={deck._id} value={String(targetId)}>
+                      {deck.title} — {deck.startupId?.startupName || 'Startup'}
+                    </option>
+                  );
+                })}
+              </select>
+            </div>
+
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <label className="block text-xs font-semibold text-charcoal mb-1">
@@ -538,6 +602,23 @@ export default function PitchDecksPage() {
 
               <div>
                 <label className="block text-xs font-semibold text-charcoal mb-1">
+                  Financial Projections (1-5)
+                </label>
+                <input
+                  type="number"
+                  min="1"
+                  max="5"
+                  value={reviewForm.financialProjectionsRating}
+                  onChange={(e) =>
+                    setReviewForm({ ...reviewForm, financialProjectionsRating: Number(e.target.value) })
+                  }
+                  className="w-full border border-sage-dark/60 rounded-xl p-2 text-sm"
+                  required
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-charcoal mb-1">
                   Overall Rating (1-5)
                 </label>
                 <input
@@ -552,6 +633,25 @@ export default function PitchDecksPage() {
                   required
                 />
               </div>
+            </div>
+
+            <div>
+              <label
+                htmlFor="reviewInterestLevel"
+                className="block text-xs font-semibold text-charcoal mb-1"
+              >
+                Interest Level
+              </label>
+              <select
+                id="reviewInterestLevel"
+                value={reviewForm.interestLevel}
+                onChange={(e) => setReviewForm({ ...reviewForm, interestLevel: e.target.value })}
+                className="w-full border border-sage-dark/60 rounded-xl p-2 text-sm bg-white text-charcoal"
+              >
+                <option value="High">High</option>
+                <option value="Moderate">Moderate</option>
+                <option value="Low">Low</option>
+              </select>
             </div>
 
             <div>

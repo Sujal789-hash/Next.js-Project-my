@@ -1,6 +1,6 @@
 'use client';
 import React, { useState, useEffect } from 'react';
-import { Columns, Sparkles, Building2, Check, Plus, ArrowRight } from 'lucide-react';
+import { Columns, Sparkles, Building2, Check, Plus, ArrowRight, AlertCircle } from 'lucide-react';
 import DashboardLayout from '@/app/dashboard/layout';
 import StartupComparisonTable from '@/components/startup/StartupComparisonTable';
 import StartupCard from '@/components/startup/StartupCard';
@@ -10,19 +10,22 @@ import LoadingSpinner from '@/components/ui/LoadingSpinner';
 
 export default function ComparePage() {
   const [startups, setStartups] = useState([]);
-  const [selectedIds, setSelectedIds] = useState(['stp_1', 'stp_2']); // default 2 startups selected
+  const [selectedIds, setSelectedIds] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
 
   useEffect(() => {
     async function fetchStartups() {
       try {
         const res = await fetch('/api/startups');
-        if (res.ok) {
-          const data = await res.json();
-          setStartups(data.startups || []);
+        if (!res.ok) {
+          throw new Error('Startups could not be loaded');
         }
+        const data = await res.json();
+        setStartups(data.startups || []);
       } catch (e) {
         console.error(e);
+        setError('Unable to load startups for comparison. Please retry.');
       } finally {
         setLoading(false);
       }
@@ -37,9 +40,10 @@ export default function ComparePage() {
       setSelectedIds(selectedIds.filter((item) => item !== id));
     } else {
       if (selectedIds.length >= 3) {
-        alert('You can compare a maximum of 3 startups simultaneously.');
+        setError('You can compare a maximum of 3 startups at a time.');
         return;
       }
+      setError('');
       setSelectedIds([...selectedIds, id]);
     }
   };
@@ -66,9 +70,16 @@ export default function ComparePage() {
           </div>
 
           <Badge variant="gold">
-            {selectedIds.length} of 3 Selected
+            {selectedStartups.length} of 3 Selected
           </Badge>
         </div>
+
+        {error && (
+          <div role="alert" className="p-4 rounded-2xl bg-red-50 border border-red-200 text-red-700 text-xs font-semibold flex items-center gap-2">
+            <AlertCircle className="w-4 h-4" />
+            <span>{error}</span>
+          </div>
+        )}
 
         {/* Matrix Comparison Table */}
         <StartupComparisonTable

@@ -23,8 +23,8 @@ export default function ChatWindow({
 
     setSending(true);
     try {
-      await onSendMessage(content.trim());
-      setContent('');
+      const sent = await onSendMessage(content.trim());
+      if (sent !== false) setContent('');
     } finally {
       setSending(false);
     }

@@ -26,7 +26,11 @@ export async function GET(request) {
 
     return NextResponse.json({ success: true, count: meetings.length, meetings });
   } catch (error) {
-    return NextResponse.json({ success: false, message: error.message }, { status: 500 });
+    console.error('Meetings GET error:', error.name || error.message || 'UnknownError');
+    return NextResponse.json(
+      { success: false, message: 'An unexpected error occurred. Please try again.' },
+      { status: 500 }
+    );
   }
 }
 
@@ -49,7 +53,7 @@ export async function POST(request) {
     }
 
     const body = await request.json();
-    const { investorId, date, startTime, endTime, agenda, description } = body;
+    const { investorId, date, startTime, duration, agenda, description } = body;
 
     if (!investorId || !date || !startTime || !agenda) {
       return NextResponse.json(
@@ -58,14 +62,32 @@ export async function POST(request) {
       );
     }
 
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !/^([01]\d|2[0-3]):[0-5]\d$/.test(startTime)) {
+      return NextResponse.json(
+        { success: false, message: 'Invalid meeting date or start time' },
+        { status: 400 }
+      );
+    }
+
+    const requestedDuration = Number(duration);
+    if (![15, 30, 45, 60].includes(requestedDuration)) {
+      return NextResponse.json(
+        { success: false, message: 'Meeting duration must be 15, 30, 45, or 60 minutes' },
+        { status: 400 }
+      );
+    }
+
+    const [hours, minutes] = startTime.split(':').map(Number);
+    const endTotalMinutes = hours * 60 + minutes + requestedDuration;
+    const endTime =
+      endTotalMinutes >= 24 * 60
+        ? '23:59'
+        : `${String(Math.floor(endTotalMinutes / 60)).padStart(2, '0')}:${String(endTotalMinutes % 60).padStart(2, '0')}`;
+
     const investor = await getInvestorById(investorId);
     if (!investor) {
       return NextResponse.json({ success: false, message: 'Selected investor not found' }, { status: 404 });
     }
-
-    // Auto-generate virtual meeting room link
-    const meetingRoomId = `pc-${Math.random().toString(36).substring(2, 9)}`;
-    const meetingLink = `https://meet.google.com/${meetingRoomId}`;
 
     const newMeeting = await createMeeting({
       startupId: startup._id,
@@ -74,12 +96,11 @@ export async function POST(request) {
       investorUserId: investor.userId,
       date,
       startTime,
-      endTime: endTime || `${parseInt(startTime.split(':')[0]) + 1}:00`,
-      duration: 30,
+      endTime,
+      duration: requestedDuration,
       agenda,
       description: description || '',
       status: 'Pending',
-      meetingLink,
     });
 
     // Notify Investor
@@ -97,8 +118,15 @@ export async function POST(request) {
       meeting: newMeeting,
     });
   } catch (error) {
+    if (error.code === 'SLOT_CONFLICT' || error.code === 'INVALID_TIME') {
+      return NextResponse.json(
+        { success: false, message: error.message },
+        { status: error.code === 'SLOT_CONFLICT' ? 409 : 400 }
+      );
+    }
+    console.error('Meeting create error:', error.name || error.message || 'UnknownError');
     return NextResponse.json(
-      { success: false, message: error.message || 'Error scheduling meeting' },
+      { success: false, message: 'Unable to schedule the meeting. Please try again.' },
       { status: 400 }
     );
   }

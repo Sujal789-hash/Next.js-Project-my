@@ -210,33 +210,43 @@ export default function InvestorDashboard() {
           </div>
 
           <div className="space-y-3">
-            {data.decks.map((deck) => (
-              <div
-                key={deck._id}
-                className="p-3.5 rounded-2xl bg-ivory border border-sage/60 flex items-center justify-between gap-3"
-              >
-                <div className="flex items-center gap-3 truncate">
-                  <div className="w-9 h-9 rounded-xl bg-forest text-white flex items-center justify-center shrink-0">
-                    <FileText className="w-4 h-4 text-emerald" />
-                  </div>
-                  <div className="truncate">
-                    <p className="text-xs font-bold text-charcoal truncate">{deck.title}</p>
-                    <p className="text-[10px] text-charcoal-muted">
-                      {(deck.fileSize / 1000000).toFixed(2)} MB • Version {deck.version}
-                    </p>
-                  </div>
-                </div>
-
-                <a
-                  href={deck.fileUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="px-3 py-1.5 rounded-xl bg-forest text-white text-xs font-semibold hover:bg-forest-light shrink-0"
-                >
-                  View PDF
-                </a>
+            {data.decks.length === 0 ? (
+              <div className="p-6 text-center rounded-2xl bg-ivory border border-sage/60">
+                <FileText className="w-7 h-7 text-forest opacity-40 mx-auto mb-2" />
+                <p className="text-xs font-semibold text-charcoal">No pitch decks available yet</p>
+                <p className="text-[10px] text-charcoal-muted mt-1">
+                  Decks will appear here once founders upload them.
+                </p>
               </div>
-            ))}
+            ) : (
+              data.decks.map((deck) => (
+                <div
+                  key={deck._id}
+                  className="p-3.5 rounded-2xl bg-ivory border border-sage/60 flex items-center justify-between gap-3"
+                >
+                  <div className="flex items-center gap-3 truncate">
+                    <div className="w-9 h-9 rounded-xl bg-forest text-white flex items-center justify-center shrink-0">
+                      <FileText className="w-4 h-4 text-emerald" />
+                    </div>
+                    <div className="truncate">
+                      <p className="text-xs font-bold text-charcoal truncate">{deck.title}</p>
+                      <p className="text-[10px] text-charcoal-muted">
+                        {(deck.fileSize / 1000000).toFixed(2)} MB • Version {deck.version}
+                      </p>
+                    </div>
+                  </div>
+
+                  <a
+                    href={deck.fileUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="px-3 py-1.5 rounded-xl bg-forest text-white text-xs font-semibold hover:bg-forest-light shrink-0"
+                  >
+                    View PDF
+                  </a>
+                </div>
+              ))
+            )}
           </div>
         </Card>
 
