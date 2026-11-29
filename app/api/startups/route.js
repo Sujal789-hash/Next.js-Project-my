@@ -51,8 +51,17 @@ export async function POST(request) {
     const body = await request.json();
     const validation = startupProfileSchema.safeParse(body);
     if (!validation.success) {
+      const errors = validation.error.flatten().fieldErrors;
+      const firstField = Object.keys(errors)[0];
+      const detail = firstField && errors[firstField]?.length ? errors[firstField][0] : null;
       return NextResponse.json(
-        { success: false, errors: validation.error.flatten().fieldErrors },
+        {
+          success: false,
+          message: detail
+            ? `${firstField}: ${detail}`
+            : 'Please check the startup profile fields and try again.',
+          errors,
+        },
         { status: 400 }
       );
     }

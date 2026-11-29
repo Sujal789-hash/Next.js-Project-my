@@ -29,6 +29,7 @@ export default function ProfilePage() {
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
+  const [validationErrors, setValidationErrors] = useState({});
 
   // Startup form fields
   const [startupForm, setStartupForm] = useState({
@@ -122,6 +123,7 @@ export default function ProfilePage() {
     setSaving(true);
     setMessage('');
     setError('');
+    setValidationErrors({});
 
     try {
       const res = await fetch('/api/startups', {
@@ -132,6 +134,9 @@ export default function ProfilePage() {
 
       const data = await res.json();
       if (!res.ok || !data.success) {
+        if (data.errors && typeof data.errors === 'object') {
+          setValidationErrors(data.errors);
+        }
         throw new Error(data.message || 'Failed to update startup profile');
       }
 
@@ -227,6 +232,21 @@ export default function ProfilePage() {
           <div className="p-4 rounded-2xl bg-red-50 border border-red-200 text-red-700 text-xs font-semibold flex items-center gap-2">
             <AlertCircle className="w-4 h-4" />
             <span>{error}</span>
+          </div>
+        )}
+
+        {Object.keys(validationErrors).length > 0 && (
+          <div className="p-4 rounded-2xl bg-red-50 border border-red-200 text-red-700 text-xs">
+            <p className="font-bold mb-1">Please correct the following fields:</p>
+            <ul className="list-disc pl-5 space-y-0.5">
+              {Object.entries(validationErrors).flatMap(([field, messages]) =>
+                (messages || []).map((detail) => (
+                  <li key={`${field}-${detail}`}>
+                    <span className="font-semibold">{field}</span>: {detail}
+                  </li>
+                ))
+              )}
+            </ul>
           </div>
         )}
 
