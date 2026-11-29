@@ -170,10 +170,19 @@ export default function DiscoverPage() {
     .filter((inv) => {
       if (filters.search) {
         const q = filters.search.toLowerCase();
-        const matchName = inv.fullName?.toLowerCase().includes(q);
-        const matchOrg = inv.organization?.toLowerCase().includes(q);
-        const matchBio = inv.biography?.toLowerCase().includes(q);
-        if (!matchName && !matchOrg && !matchBio) return false;
+        const searchableText = [
+          inv.fullName,
+          inv.organization,
+          inv.title,
+          inv.biography,
+          inv.location,
+          ...(inv.investmentInterests || []),
+          ...(inv.preferredIndustries || []),
+        ]
+          .filter(Boolean)
+          .join(' ')
+          .toLowerCase();
+        if (!searchableText.includes(q)) return false;
       }
       if (filters.industry !== 'All') {
         const hasInd = inv.preferredIndustries?.some(
@@ -225,7 +234,7 @@ export default function DiscoverPage() {
               <span>Investor Discovery & Weighted Matching</span>
             </h1>
             <p className="text-xs text-charcoal-muted mt-1">
-              Screen active angel syndicates, institutional general partners, and verified check writers.
+              Screen angel investors, venture partners, and institutional funds. Demo profiles are fictional sample records and are not verified investors.
             </p>
           </div>
 
@@ -260,7 +269,7 @@ export default function DiscoverPage() {
         {/* Results Header */}
         <div className="flex items-center justify-between text-xs text-charcoal-muted">
           <span>
-            Showing <strong className="text-charcoal">{filteredInvestors.length}</strong> accredited partners
+            Showing <strong className="text-charcoal">{filteredInvestors.length}</strong> investor profiles
           </span>
           <span className="font-semibold text-forest flex items-center gap-1">
             <Sparkles className="w-3.5 h-3.5 text-emerald" />

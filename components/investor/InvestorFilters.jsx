@@ -12,19 +12,34 @@ export default function InvestorFilters({
 }) {
   const industries = [
     'All',
-    'FinTech',
     'AI & Machine Learning',
-    'CleanTech & Energy',
     'SaaS & Enterprise',
+    'FinTech',
     'HealthTech',
-    'Cybersecurity',
     'EdTech',
+    'E-Commerce & Retail',
+    'CleanTech & Energy',
+    'AgriTech',
+    'Cybersecurity',
     'BioTech',
   ];
 
   const stages = ['All', 'Ideation', 'Pre-Seed', 'Seed', 'Series A', 'Series B+'];
 
-  const locations = ['All', 'San Francisco, CA', 'New York, NY', 'Austin, TX', 'Seattle, WA', 'Boston, MA'];
+  const locations = [
+    'All',
+    'Bengaluru',
+    'Mumbai',
+    'New Delhi',
+    'Hyderabad',
+    'Pune',
+    'Chandigarh',
+    'San Francisco, CA',
+    'New York, NY',
+    'Austin, TX',
+    'Seattle, WA',
+    'Boston, MA',
+  ];
 
   return (
     <div className="bg-white p-5 rounded-2xl border border-sage/60 shadow-sm space-y-4">

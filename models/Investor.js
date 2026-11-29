@@ -85,6 +85,30 @@ const InvestorSchema = new mongoose.Schema(
       type: Boolean,
       default: false,
     },
+    yearsExperience: {
+      type: Number,
+      default: 0,
+      min: 0,
+      max: 60,
+    },
+    linkedinUrl: {
+      type: String,
+      default: '',
+      trim: true,
+    },
+    // Demo records are fictional sample data. They are never verified and are
+    // identified by a stable key so the seed script can stay idempotent.
+    isDemo: {
+      type: Boolean,
+      default: false,
+      index: true,
+    },
+    demoKey: {
+      type: String,
+      trim: true,
+      unique: true,
+      sparse: true,
+    },
   },
   { timestamps: true }
 );

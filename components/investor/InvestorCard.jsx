@@ -1,5 +1,6 @@
 'use client';
 import React from 'react';
+import Link from 'next/link';
 import {
   Building2,
   MapPin,
@@ -14,6 +15,7 @@ import {
 import Card from '@/components/ui/Card';
 import Badge from '@/components/ui/Badge';
 import Button from '@/components/ui/Button';
+import InvestorAvatar from '@/components/investor/InvestorAvatar';
 import { formatINR } from '@/lib/currency';
 
 export default function InvestorCard({
@@ -33,30 +35,30 @@ export default function InvestorCard({
         {/* Top Header */}
         <div className="flex items-start justify-between gap-4 pb-4 border-b border-sage/40">
           <div className="flex items-center gap-3">
-            <div className="w-14 h-14 rounded-2xl bg-forest-dark text-white overflow-hidden border-2 border-emerald/40 shadow-sm relative shrink-0">
-              {investor.profileImage ? (
-                <img
-                  src={investor.profileImage}
-                  alt={investor.fullName}
-                  className="w-full h-full object-cover"
-                />
-              ) : (
-                <div className="w-full h-full flex items-center justify-center font-bold text-lg text-emerald">
-                  {investor.fullName?.charAt(0)}
-                </div>
-              )}
-            </div>
+            <InvestorAvatar
+              name={investor.fullName}
+              image={investor.profileImage}
+              className="w-14 h-14 rounded-2xl"
+              textClassName="text-lg"
+            />
 
             <div>
               <div className="flex items-center gap-1.5 flex-wrap">
                 <h4 className="text-base font-bold text-charcoal group-hover:text-forest transition-colors">
                   {investor.fullName}
                 </h4>
-                {investor.isVerified && (
-                  <Badge variant="gold" size="sm">
-                    <CheckCircle2 className="w-3 h-3 text-gold-dark" />
-                    Verified Partner
+                {investor.isDemo ? (
+                  <Badge variant="amber" size="sm">
+                    <Sparkles className="w-3 h-3" />
+                    Demo Profile
                   </Badge>
+                ) : (
+                  investor.isVerified && (
+                    <Badge variant="gold" size="sm">
+                      <CheckCircle2 className="w-3 h-3 text-gold-dark" />
+                      Verified Partner
+                    </Badge>
+                  )
                 )}
               </div>
               <p className="text-xs font-semibold text-emerald-hover flex items-center gap-1 mt-0.5">
@@ -150,23 +152,38 @@ export default function InvestorCard({
       </div>
 
       {/* Action Footer */}
-      <div className="mt-6 pt-4 border-t border-sage/40 flex items-center gap-2">
-        <Button
-          size="sm"
-          variant="primary"
-          className="flex-1"
-          onClick={() => onBookMeeting && onBookMeeting(investor)}
+      <div className="mt-6 pt-4 border-t border-sage/40 space-y-2">
+        <Link
+          href={`/investors/${investor._id}`}
+          className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-sage px-3 py-1.5 text-xs font-semibold text-forest transition-colors hover:border-emerald hover:bg-sage-light"
         >
-          <Calendar className="w-3.5 h-3.5 mr-1" />
-          Request Pitch Slot
-        </Button>
-        <Button
-          size="sm"
-          variant="secondary"
-          onClick={() => onMessage && onMessage(investor)}
-        >
-          <MessageSquare className="w-3.5 h-3.5" />
-        </Button>
+          View Profile
+          <ArrowRight className="w-3.5 h-3.5" />
+        </Link>
+        {investor.isDemo ? (
+          <p className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-center text-[11px] font-medium text-amber-900">
+            Demo profile — preview only. Booking and messaging are disabled.
+          </p>
+        ) : (
+          <div className="flex items-center gap-2">
+            <Button
+              size="sm"
+              variant="primary"
+              className="flex-1"
+              onClick={() => onBookMeeting && onBookMeeting(investor)}
+            >
+              <Calendar className="w-3.5 h-3.5 mr-1" />
+              Request Pitch Slot
+            </Button>
+            <Button
+              size="sm"
+              variant="secondary"
+              onClick={() => onMessage && onMessage(investor)}
+            >
+              <MessageSquare className="w-3.5 h-3.5" />
+            </Button>
+          </div>
+        )}
       </div>
     </Card>
   );

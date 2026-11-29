@@ -22,6 +22,9 @@ import Footer from '@/components/layout/Footer';
 import Button from '@/components/ui/Button';
 import Badge from '@/components/ui/Badge';
 import Card from '@/components/ui/Card';
+import InvestorAvatar from '@/components/investor/InvestorAvatar';
+import demoInvestors from '@/lib/demoInvestors.json';
+import { formatINR } from '@/lib/currency';
 
 export default function LandingPage() {
   const [openFaq, setOpenFaq] = useState(null);
@@ -60,35 +63,14 @@ export default function LandingPage() {
     },
   ];
 
-  const featuredInvestors = [
-    {
-      name: 'David Sterling',
-      role: 'Managing Partner',
-      firm: 'Emerald Capital Partners',
-      location: 'New York, NY',
-      checkRange: '₹42L – ₹2.1 Cr',
-      focus: ['FinTech', 'AI & Machine Learning'],
-      image: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=150&auto=format&fit=crop&q=80',
-    },
-    {
-      name: 'Victoria Zhao',
-      role: 'Founding Partner',
-      firm: 'Apex Horizon Ventures',
-      location: 'San Francisco, CA',
-      checkRange: '₹84L – ₹4.2 Cr',
-      focus: ['CleanTech', 'Energy Storage'],
-      image: 'https://images.unsplash.com/photo-1544005313-94ddf0286df2?w=150&auto=format&fit=crop&q=80',
-    },
-    {
-      name: 'Aravind Patel',
-      role: 'General Partner',
-      firm: 'Catalyst Seed Collective',
-      location: 'Austin, TX',
-      checkRange: '₹8.4L – ₹63L',
-      focus: ['B2B SaaS', 'Developer Tools'],
-      image: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=150&auto=format&fit=crop&q=80',
-    },
-  ];
+  const featuredInvestors = demoInvestors.slice(0, 3).map((investor) => ({
+    name: investor.fullName,
+    role: investor.title,
+    firm: investor.organization,
+    location: investor.location,
+    checkRange: `${formatINR(investor.checkSizeMin)} – ${formatINR(investor.checkSizeMax)}`,
+    focus: investor.preferredIndustries,
+  }));
 
   const featuredStartups = [
     {
@@ -280,12 +262,12 @@ export default function LandingPage() {
         <div className="px-4 mx-auto max-w-7xl sm:px-6 lg:px-8">
           <div className="flex flex-col justify-between mb-12 sm:flex-row sm:items-end">
             <div>
-              <Badge variant="gold">Accredited Network</Badge>
+              <Badge variant="amber">Demo Data</Badge>
               <h2 className="mt-2 text-3xl font-extrabold tracking-tight text-charcoal">
-                Featured Venture Capital Partners
+                Sample Investor Profiles
               </h2>
               <p className="mt-1 text-xs sm:text-sm text-charcoal-muted">
-                Active institutional check writers deploying capital this quarter.
+                Fictional profiles for exploring the discovery experience. Not real investors or firms.
               </p>
             </div>
             <Link href="/discover" className="mt-4 sm:mt-0">
@@ -299,14 +281,13 @@ export default function LandingPage() {
           <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
             {featuredInvestors.map((inv, idx) => (
               <Card key={idx} className="hover:shadow-card-hover border-sage/70">
-                <div className="flex items-center gap-3 mb-4">
-                  <img
-                    src={inv.image}
-                    alt={inv.name}
-                    className="object-cover border-2 shadow-sm w-14 h-14 rounded-2xl border-emerald/30"
-                  />
+                <div className="flex items-start gap-3 mb-4">
+                  <InvestorAvatar name={inv.name} className="w-14 h-14 rounded-2xl" textClassName="text-lg" />
                   <div>
-                    <h3 className="text-sm font-bold text-charcoal">{inv.name}</h3>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <h3 className="text-sm font-bold text-charcoal">{inv.name}</h3>
+                      <Badge variant="amber" size="sm">Demo Profile</Badge>
+                    </div>
                     <p className="text-xs font-semibold text-emerald-hover">{inv.role} • {inv.firm}</p>
                     <p className="text-[11px] text-charcoal-muted">{inv.location}</p>
                   </div>

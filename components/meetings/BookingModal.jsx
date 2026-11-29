@@ -119,8 +119,16 @@ export default function BookingModal({
               <p className="font-bold text-forest">{investor.fullName}</p>
               <p className="text-charcoal-muted">{investor.organization}</p>
             </div>
-            <span className="text-[11px] font-semibold text-gold-dark bg-white px-2.5 py-1 rounded-lg border border-gold/40">
-              Verified Partner
+            <span
+              className={`text-[11px] font-semibold bg-white px-2.5 py-1 rounded-lg border ${
+                investor.isDemo
+                  ? 'text-amber-800 border-amber-300'
+                  : investor.isVerified
+                  ? 'text-gold-dark border-gold/40'
+                  : 'text-charcoal-muted border-sage'
+              }`}
+            >
+              {investor.isDemo ? 'Demo Profile' : investor.isVerified ? 'Verified Partner' : 'Unverified'}
             </span>
           </div>
 
@@ -136,7 +144,7 @@ export default function BookingModal({
 
             <Select
               id="meeting-start-time"
-              label="Preferred Slot (EST)"
+              label="Preferred Slot (24h)"
               value={startTime}
               onChange={(e) => setStartTime(e.target.value)}
               options={timeSlots.map((slot) => ({ value: slot, label: slot }))}

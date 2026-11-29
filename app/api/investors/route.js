@@ -18,12 +18,22 @@ export async function GET(request) {
 
     if (search) {
       const q = search.toLowerCase();
-      investors = investors.filter(
-        (i) =>
-          i.fullName?.toLowerCase().includes(q) ||
-          i.organization?.toLowerCase().includes(q) ||
-          i.biography?.toLowerCase().includes(q)
-      );
+      investors = investors.filter((i) => {
+        const searchableText = [
+          i.fullName,
+          i.organization,
+          i.title,
+          i.biography,
+          i.location,
+          ...(i.investmentInterests || []),
+          ...(i.preferredIndustries || []),
+        ]
+          .filter(Boolean)
+          .join(' ')
+          .toLowerCase();
+
+        return searchableText.includes(q);
+      });
     }
 
     if (industry && industry !== 'All') {
